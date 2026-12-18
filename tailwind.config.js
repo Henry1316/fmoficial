@@ -1,1 +1,1 @@
-export default {content:['./index.html','./src/**/*.{js,jsx}'],theme:{extend:{}},plugins:[]};
+export default {content:['./index.html','./src/**/*.{js,jsx}'],theme:{extend:{fontFamily:{sans:['Inter','system-ui','-apple-system','"Segoe UI"','sans-serif']},colors:{fm:{bg:'#0f1115',sf:'#171a21',sf2:'#1e222b',lin:'#262b36',acc:'#6366f1',acc2:'#818cf8'}}}},plugins:[]};

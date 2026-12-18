@@ -10,26 +10,28 @@ export const pImg=k=>"assets/personagens/"+k+".jpg";
 export const Tinta=({k,className="",style})=><div aria-hidden="true" className={"tinta "+className} style={{"--img":`url(${new URL(`assets/personagens/tinta/${k}.webp`,document.baseURI).href})`,...style}}/>;
 export const Decoracao=({par})=><>{par.map((k,i)=><Tinta key={k} k={k} className={"deco base "+(i?"dir":"esq")}/>)}</>;
 export const Heroi=({children,img="familia"})=><div className="heroi p-4 sm:p-5">
- <Tinta k={img} className="absolute -right-6 sm:right-10 top-0 bottom-0 w-56 sm:w-72 opacity-40 sm:opacity-60 base"/>
- <span className="kanji jp absolute right-2 top-2 text-3xl sm:text-4xl font-extrabold select-none hidden sm:block" aria-hidden="true">呪術廻戦</span>
+ <Tinta k={img} className="absolute -right-6 sm:right-10 top-0 bottom-0 w-56 sm:w-72 opacity-[.06] sm:opacity-10 base"/>
  <div className="relative z-[1]">{children}</div></div>;
-export const GaleriaRetrato=({onPick,atual})=><div className="flex gap-2 overflow-x-auto pb-1">{Object.entries(PERS).map(([k,n])=><button key={k} type="button" title={n} onClick={()=>onPick(pImg(k))} className={"retr shrink-0 w-12 h-12 rounded-full overflow-hidden bg-white border-2 "+(atual===pImg(k)?"border-violet-500":"border-transparent")}><img src={pImg(k)} alt={n} loading="lazy" onError={e=>{e.currentTarget.style.visibility="hidden"}} className="w-full h-full object-cover object-top grayscale"/></button>)}</div>;
+export const GaleriaRetrato=({onPick,atual})=><div className="flex gap-2 overflow-x-auto pb-1">{Object.entries(PERS).map(([k,n])=><button key={k} type="button" title={n} onClick={()=>onPick(pImg(k))} className={"retr shrink-0 w-12 h-12 rounded-full overflow-hidden bg-fm-sf2 border-2 "+(atual===pImg(k)?"border-fm-acc":"border-transparent")}><img src={pImg(k)} alt={n} loading="lazy" onError={e=>{e.currentTarget.style.visibility="hidden"}} className="w-full h-full object-cover object-top grayscale hover:grayscale-0"/></button>)}</div>;
 export const lerImagem=(file,cb)=>{if(!file)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const S=256,c=document.createElement("canvas");c.width=c.height=S;const x=c.getContext("2d"),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);cb(c.toDataURL("image/jpeg",0.85))};im.src=r.result};r.readAsDataURL(file)};
 export const ExecChip=({v})=>v?<span className={"px-2 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap "+(EXC[v]||EXC.Passiva)}>{v}</span>:null;
 
 export function Bar({label,color,val,onChange}){
  const [cur,max]=val,pct=max>0?Math.max(0,Math.min(100,cur/max*100)):0;
- return <div className="bg-[#12121f] rounded-xl p-3 border border-[#26263f]">
-  <div className="flex items-center justify-between mb-2">
-   <b className="text-sm tracking-wide">{label}</b>
-   <div className="flex items-center gap-1 text-sm">
-    <button className="w-7 h-7 rounded bg-[#26263f]" onClick={()=>onChange([Math.max(0,cur-1),max])}>−</button>
-    <input type="number" className="w-14 text-center" value={cur} onChange={e=>onChange([num(e.target.value),max])}/>
-    <span>/</span>
-    <input type="number" className="w-14 text-center" value={max} onChange={e=>onChange([cur,num(e.target.value)])}/>
-    <button className="w-7 h-7 rounded bg-[#26263f]" onClick={()=>onChange([Math.min(max,cur+1),max])}>+</button>
+ const passo="w-11 h-11 sm:w-8 sm:h-8 rounded-lg bg-fm-sf2 hover:bg-fm-lin text-lg leading-none text-gray-300 flex items-center justify-center";
+ return <div className="rounded-2xl border border-fm-lin bg-fm-sf p-4">
+  <div className="flex items-center justify-between gap-2">
+   <b className="text-[13px] font-medium text-gray-400">{label}</b>
+   <div className="flex items-center gap-1">
+    <button type="button" aria-label={"Diminuir "+label} className={passo} onClick={()=>onChange([Math.max(0,cur-1),max])}>−</button>
+    <button type="button" aria-label={"Aumentar "+label} className={passo} onClick={()=>onChange([Math.min(max,cur+1),max])}>+</button>
    </div>
   </div>
-  <div className="h-3 rounded-full bg-[#1d1d33] overflow-hidden"><div className="h-full transition-all" style={{width:pct+"%",background:color}}/></div>
+  <div className="mt-1 flex items-baseline gap-1">
+   <input type="number" aria-label={label+": atual"} className="no-spin w-20 px-1 py-0.5 text-3xl font-semibold text-center bg-transparent border-transparent rounded-lg hover:border-fm-lin" value={cur} onChange={e=>onChange([num(e.target.value),max])}/>
+   <span className="text-xl text-gray-500">/</span>
+   <input type="number" aria-label={label+": máximo"} className="no-spin w-16 px-1 py-0.5 text-lg text-center text-gray-400 bg-transparent border-transparent rounded-lg hover:border-fm-lin" value={max} onChange={e=>onChange([cur,num(e.target.value)])}/>
+  </div>
+  <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={cur} className="mt-3 h-2 rounded-full bg-fm-lin overflow-hidden"><div className="h-full rounded-full transition-[width] duration-300" style={{width:pct+"%",background:color}}/></div>
  </div>;
 }

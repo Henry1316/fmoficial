@@ -6,13 +6,13 @@ export const UI={host:null,fila:[],
  toast(msg,tipo="ok"){this.host?this.host.toast(msg,tipo):this.fila.push([msg,tipo])}};
 export function Dialogo({p,fim}){const r=React.useRef(null);
  useEffect(()=>{const d=r.current,antes=document.activeElement;d.showModal();d.querySelector("[data-foco]").focus();return()=>{d.close();antes&&antes.focus&&antes.focus()}},[]);
- const b="px-3 py-2 rounded-lg text-sm ";
- return <dialog ref={r} aria-labelledby="dlg-msg" onCancel={e=>{e.preventDefault();if(!p.obrig)fim(false)}} className="rounded-xl border border-violet-500 bg-[#161626] text-gray-100 p-4 max-w-md w-[92vw]">
-  <p id="dlg-msg" className="whitespace-pre-line text-sm">{p.msg}</p>
-  <div className="flex flex-wrap justify-end gap-2 mt-4"><button data-foco className={b+"bg-[#26263f] hover:bg-[#33335a]"} onClick={()=>fim(false)}>{p.nao||"Cancelar"}</button><button className={b+"bg-violet-600 hover:bg-violet-500 text-white"} onClick={()=>fim(true)}>{p.sim||"Confirmar"}</button></div></dialog>}
+ const b="px-4 min-h-[44px] rounded-lg text-sm font-medium ";
+ return <dialog ref={r} aria-labelledby="dlg-msg" onCancel={e=>{e.preventDefault();if(!p.obrig)fim(false)}} className="rounded-2xl border border-fm-lin bg-fm-sf text-gray-100 p-5 max-w-md w-[92vw]">
+  <p id="dlg-msg" className="whitespace-pre-line text-sm leading-relaxed">{p.msg}</p>
+  <div className="flex flex-wrap justify-end gap-2 mt-5"><button data-foco className={b+"bg-fm-sf2 border border-fm-lin hover:bg-fm-lin"} onClick={()=>fim(false)}>{p.nao||"Cancelar"}</button><button className={b+"bg-fm-acc hover:bg-fm-acc2 text-white"} onClick={()=>fim(true)}>{p.sim||"Confirmar"}</button></div></dialog>}
 export function Avisos(){const [ds,setDs]=useState([]),[ts,setTs]=useState([]);
  useEffect(()=>{UI.host={confirm:p=>setDs(l=>[...l,{...p,id:novoId()}]),toast:(msg,tipo)=>{const id=novoId();setTs(l=>[...l,{id,msg,tipo}]);setTimeout(()=>setTs(l=>l.filter(x=>x.id!==id)),tipo==="erro"?8000:3500)}};
   UI.fila.splice(0).forEach(a=>UI.toast(...a));return()=>{UI.host=null}},[]);
  const p=ds[0];
  return <>{p&&<Dialogo key={p.id} p={p} fim={v=>{setDs(l=>l.slice(1));p.res(v)}}/>}
-  <div aria-live="polite" role="status" className="fixed z-50 bottom-4 left-4 right-4 flex flex-col items-center gap-2 pointer-events-none">{ts.map(t=><div key={t.id} className={"rounded-lg px-4 py-2 text-sm shadow-lg text-white "+(t.tipo==="erro"?"bg-red-800":"bg-violet-700")}>{t.msg}</div>)}</div></>}
+  <div aria-live="polite" role="status" className="toasts flex flex-col items-center gap-2 pointer-events-none">{ts.map(t=><div key={t.id} className={"flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm shadow-lg shadow-black/30 "+(t.tipo==="erro"?"bg-[#2a1618] border-[#5c2328] text-red-200":"bg-fm-sf2 border-fm-lin text-gray-100")}><span aria-hidden="true" className={"w-1.5 h-1.5 rounded-full shrink-0 "+(t.tipo==="erro"?"bg-red-400":"bg-fm-acc2")}/>{t.msg}</div>)}</div></>}
