@@ -1,11 +1,12 @@
 import React from 'react';
 
 export default function renderStatus(ctx,...args){
- const {Avatar,f,nivel,temEnergiaReversa,set,preparoMax,almaPen,almaCusto,estadoAlma,defesa,setLv}=ctx;
+ const {bn,Avatar,f,nivel,temEnergiaReversa,set,preparoMax,almaPen,almaCusto,estadoAlma,defesa,setLv}=ctx;
+ const V=k=>f[k]||[0,0],MX=k=>k==="pp"?preparoMax:bn&&k==="pv"?bn.pvMax:bn&&k==="pe"?bn.peMax:bn&&k==="est"?bn.estMax:V(k)[1],CUR=k=>Math.min(V(k)[0],MX(k));
  const Status=()=><div className="stat flex items-center gap-x-3 gap-y-2 flex-wrap text-sm bg-fm-sf border border-fm-lin rounded-xl px-3 py-2">
   {Avatar(40)}<div className="min-w-0 stat-nome"><b className="block truncate max-w-[12rem]">{f.nome||"Sem nome"}</b><span className="text-gray-400 text-xs">Nv <span className="tabular-nums">{nivel}</span> · {f.origem||"—"} · {f.niveis?Object.entries(f.niveis).map(([k,v])=>k+" "+v).join(" / "):f.esp}</span></div>
-  {[["PV","pv","#ef4444"],f.esp==="Restringido"?["EST","est","#f59e0b"]:["PE","pe","#8b5cf6"],...(f.esp==="Especialista em Combate"?[["PP","pp","#f97316"]]:[]),...((temEnergiaReversa||(f.aptN||{})["Energia Reversa"]>0||((f.per||[0,0])[1]>0))?[["PER","per","#34d399"]]:[])].map(([l,k,c])=><span key={k} className="flex items-center gap-1 bg-fm-sf2 rounded-full pl-3 pr-1 py-0.5"><b style={{color:c}}>{l}</b>
-   <button aria-label={"Diminuir "+l} className="w-8 h-8 rounded-full bg-fm-lin hover:bg-fm-acc/30 transition-colors" onClick={()=>set(k,[Math.max(0,f[k][0]-1),f[k][1]])}>−</button><b className="min-w-[3.5rem] text-center tabular-nums">{f[k][0]}/{k==="pp"?preparoMax:f[k][1]}</b><button aria-label={"Aumentar "+l} className="w-8 h-8 rounded-full bg-fm-lin hover:bg-fm-acc/30 transition-colors" onClick={()=>set(k,[Math.min(k==="pp"?preparoMax:f[k][1],f[k][0]+1),k==="pp"?[f[k][0],preparoMax][1]:f[k][1]])}>+</button></span>)}
+  {[["PV","pv","#ef4444"],f.esp==="Restringido"?["EST","est","#f59e0b"]:["PE","pe","#8b5cf6"],...(f.esp==="Especialista em Combate"?[["PP","pp","#f97316"]]:[]),...((temEnergiaReversa||((f.aptN||{})["Energia Reversa"]||0)+((bn&&bn.aptN["Energia Reversa"])||0)>0||((f.per||[0,0])[1]>0))?[["PER","per","#34d399"]]:[])].map(([l,k,c])=><span key={k} className="flex items-center gap-1 bg-fm-sf2 rounded-full pl-3 pr-1 py-0.5"><b style={{color:c}}>{l}</b>
+   <button aria-label={"Diminuir "+l} className="w-8 h-8 rounded-full bg-fm-lin hover:bg-fm-acc/30 transition-colors" onClick={()=>set(k,[Math.max(0,CUR(k)-1),V(k)[1]])}>−</button><b className="min-w-[3.5rem] text-center tabular-nums">{CUR(k)}/{MX(k)}</b><button aria-label={"Aumentar "+l} className="w-8 h-8 rounded-full bg-fm-lin hover:bg-fm-acc/30 transition-colors" onClick={()=>set(k,[Math.min(MX(k),CUR(k)+1),k==="pp"?preparoMax:V(k)[1]])}>+</button></span>)}
   {almaPen>0&&<span className="text-xs text-red-300 tabular-nums" title={"Custo de habilidades +"+almaCusto}>Alma {estadoAlma} (-{almaPen}, custo +{almaCusto})</span>}
   <span className="text-xs text-gray-400 ml-auto flex items-center gap-3">
    <span>Defesa <b className="text-white text-base tabular-nums">{defesa}</b></span>

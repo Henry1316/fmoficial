@@ -5,6 +5,7 @@ import {useNuvem,ROTULO_STATUS} from './hooks/useNuvem.js';
 import {PERS,Emblema,Decoracao,Heroi,lerImagem,GaleriaRetrato,Bar} from './components/Visual.jsx';
 import {ACC,ESPS,FEIT,CURA,DECO_TAB,INIT,ORIGENS,ATTRS,VIDA,PEN,CLAS,TRS,GRAUS,PERICIAS} from './data/regras.js';
 import {num,bt,mod,sg,classeDe} from './utils/calc.js';
+import {calcularBonus,APTS,ALVOS_BONUS,CATS_EXTRA} from './utils/bonus.js';
 import {novoId} from './utils/id.js';
 import {ContaPainel} from './components/ContaPainel.jsx';
 import {Mestre} from './pages/Mestre.jsx';
@@ -47,8 +48,9 @@ export default function App(){
  useEffect(()=>{salvar(KEY,f)},[f]);
  const set=(k,v)=>setF(p=>({...p,[k]:v}));
  const nivel=Math.max(1,Math.min(20,num(f.nivel)||1)),meio=Math.floor(nivel/2),B=bt(nivel),preparoMax=f.esp==="Especialista em Combate"?Math.max(0,nivel+mod(f.attrs.SAB)):0;
+ const bn=calcularBonus(f,nivel,B),aptEf=k=>num((f.aptN||{})[k])+(bn.aptN[k]||0);
  const temEnergiaReversa=(f.habs||[]).some(h=>(h.k||"hab")==="apt"&&(h.n||"").toUpperCase().includes("ENERGIA REVERSA"));
- const aptControle=num((f.aptN||{})["Controle e Leitura"]),feiticariaTreinada=(f.graus||{})["Feitiçaria"]>=1;
+ const aptControle=aptEf("Controle e Leitura"),feiticariaTreinada=(f.graus||{})["Feitiçaria"]>=1;
  const podeAprenderEnergiaReversa=nivel>=8&&aptControle>=3&&feiticariaTreinada;
  const M=a=>mod(f.attrs[a]);
  const bonusGrau=g=>g===2?B+Math.floor(B/2):g===1?B:0;
@@ -75,14 +77,17 @@ const almaMax=f.pv[1],almaAt=Math.min(almaMax,f.alma??almaMax),almaPct=almaMax?a
  }
  const modAt=k=>M(k);
  const rolaDano=(nome,expr)=>{const r=rd(expr,false);mostrar({nome,semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
- const partesBase=(attr,grau,outros)=>[[`Mod. ${attr}`,M(attr)],["½ Nível",meio],...(grau?[[grau===2?"Treinamento (Mestre)":"Treinamento",bonusGrau(grau)]]:[]),...(outros?[["Outros",outros]]:[])];
+ const partesBase=(attr,grau,outros,auto)=>[[`Mod. ${attr}`,M(attr)],["½ Nível",meio],...(grau?[[grau===2?"Treinamento (Mestre)":"Treinamento",bonusGrau(grau)]]:[]),...(outros?[["Outros",outros]]:[]),...(auto?[["Bônus automáticos",auto]]:[])];
 
  const espInfo=ESPS[f.esp]||[0,0];
  const limite=8+2*M("FOR"),ocup=f.itens.reduce((t,i)=>t+(+i.q||0)*(+i.e||0),0),sobre=ocup>limite,imposs=ocup>limite*2;
  const bonUni=f.itens.filter(i=>i.t==="uniforme"&&i.eq).reduce((t,i)=>t+num(i.def),0);
- const defesa=10+M("DES")+meio+num(f.defOutros)+bonUni-(sobre?5:0);
- const percGrau=f.graus["Percepção"]||0;
- const atencao=10+M("SAB")+meio+bonusGrau(percGrau)+num(f.outros["Percepção"]);
+ const defesa=bn.defesa,atencao=bn.atencao;
+ const tip=(...al)=>bn.fontes.filter(x=>al.includes(x.alvo)&&!x.manual&&!x.bloqueado).map(x=>sg(x.valor)+" "+x.origem).join("\n")||undefined;
+ const nAtivos=bn.fontes.filter(x=>!x.manual&&!x.bloqueado).length;
+ const GRP=[["treino","Treinamentos"],["aliado","Aliados"],["anat","Anatomia"],["item","Itens equipados"],["extra","Bônus extras"]];
+ const extras=Array.isArray(f.bonusExtras)?f.bonusExtras:[],setEx=l=>set("bonusExtras",l),edEx=(id,p)=>setEx(extras.map(x=>x.id===id?{...x,...p}:x));
+ const NOMES_EX={"Perícia":PERICIAS.map(p=>p[0]),"TR":TRS.map(t=>t[0]),"Aptidão":APTS},LBX="flex flex-col gap-1 text-xs text-gray-400",SELX="w-full min-h-[44px] bg-fm-sf2 border border-fm-lin rounded-lg px-2 text-sm";
  const D20=<svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 2l-4 9h8zM3 7l5 4M21 7l-5 4M8 11l4 11 4-11M3 17l5-6M21 17l-5-6"/></svg>;
  const DiceBtn=({onClick})=><button onClick={onClick} title="Rolar d20" className="p-1.5 rounded-lg bg-fm-acc hover:bg-fm-acc2 active:scale-95 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2">{D20}</button>;
 
@@ -93,7 +98,7 @@ const almaMax=f.pv[1],almaAt=Math.min(almaMax,f.alma??almaMax),almaPct=almaMax?a
  const upd=(id,patch)=>set("itens",f.itens.map(i=>i.id===id?{...i,...patch}:i));
 
 
- const Combate=(...args)=>renderCombate({f,nivel,M,meio,B,atacar,rd,mostrar,fm,set,CARD,DiceBtn,setFm,hist,PRI,setF,BTN,rolar,setNa,na,setTab,bonusGrau,partesBase},...args);
+ const Combate=(...args)=>renderCombate({bn,f,nivel,M,meio,B,atacar,rd,mostrar,fm,set,CARD,DiceBtn,setFm,hist,PRI,setF,BTN,rolar,setNa,na,setTab,bonusGrau,partesBase},...args);
 
 
  const Shiki=(...args)=>renderShikigami({f,set,CARD,PRI,setF,BTN,setTab,fm,setFm,DiceBtn,atacar,rd,mostrar,rolar},...args);
@@ -107,7 +112,7 @@ const almaMax=f.pv[1],almaAt=Math.min(almaMax,f.alma??almaMax),almaPct=almaMax?a
 
  const Habilidades=(...args)=>renderHabilidades({busca,fe,f,fm,set,setSub,sub,nivel,podeAprenderEnergiaReversa,setFe,setBusca,setFm,BTN,setF},...args);
 
- const Vitalidade=(...args)=>renderVitalidade({f,uv,d20r,mostrar,set,setF,CARD,PRI,BTN,campo,almaPen,estadoAlma,almaAt,almaMax,rolar,partesBase,B,setU,nivel,ui},...args);
+ const Vitalidade=(...args)=>renderVitalidade({bn,f,uv,d20r,mostrar,set,setF,CARD,PRI,BTN,campo,almaPen,estadoAlma,almaAt,almaMax,rolar,partesBase,B,setU,nivel,ui},...args);
 const Notas=(...args)=>renderNotas({f,set,CARD,BTN,setBk,PRI,setF,bk},...args);
 
 
@@ -121,7 +126,7 @@ const Notas=(...args)=>renderNotas({f,set,CARD,BTN,setBk,PRI,setF,bk},...args);
  const LevelUp=(...args)=>renderLevelUp({lv,f,nivel,setF,setLv,BTN,B,PRI},...args);
  const NAVI={ficha:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6"/>',combate:'<path d="M5 4l14 14M19 4L5 18M3 6l3-3M21 6l-3-3M7 20l-3-3M17 20l3-3"/>',feiticos:'<circle cx="12" cy="12" r="2"/><path d="M12 7a5 5 0 1 1-5 5M12 2.5a9.5 9.5 0 1 1-9.5 9.5"/>',pessoa:'<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',notas:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>'},GRUPOS=[{id:"ficha",nome:"Ficha",tabs:[["ficha","Resumo"],["pericias","Perícias"]]},{id:"combate",nome:"Combate",tabs:[["combate","Ataques e Shikigamis"],["vida","Vida e Alma"]]},{id:"feiticos",nome:"Feitiços",tabs:[["feiticos","Feitiços"]]},{id:"pessoa",nome:"Personagem",tabs:[["hab","Habilidades"],["inv","Inventário"],["prog","Evolução"]]},{id:"notas",nome:"Notas",tabs:[["notas","Notas"]]}],
 grupoAtual=GRUPOS.find(g=>g.tabs.some(t=>t[0]===tab))||GRUPOS[0],irTab=k=>{setTab(k);try{window.scrollTo({top:0})}catch(e){}};
-const Status=(...args)=>renderStatus({Avatar,f,nivel,temEnergiaReversa,set,preparoMax,almaPen,almaCusto,estadoAlma,defesa,setLv},...args);
+const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,preparoMax,almaPen,almaCusto,estadoAlma,defesa,setLv},...args);
 
  const Wizard=(...args)=>renderWizard({wz,setWz,setF,setTab,Aviso,setMestre,setConta,user,CARD,PRI,BTN,set},...args);
 
@@ -159,14 +164,14 @@ const Status=(...args)=>renderStatus({Avatar,f,nivel,temEnergiaReversa,set,prepa
     <select className="w-full text-base" value={f.esp} onChange={e=>set("esp",e.target.value)}>{Object.keys(ESPS).map(k=><option key={k}>{k}</option>)}</select></label>
    <div className="col-span-2 flex gap-2 items-end">
    <label className="flex flex-col text-xs text-gray-400 w-28 shrink-0 whitespace-nowrap">Atrib. chave<select className="w-full text-base" value={f.chave} onChange={e=>set("chave",e.target.value)}>{ATTRS.map(([k])=><option key={k}>{k}</option>)}</select></label>
-    <button className="flex-1 text-xs min-h-[44px] rounded-lg bg-fm-sf2 hover:bg-fm-lin px-3 py-2 transition-colors" title="PV: fixo do 1º nível + valor fixo por nível + CON. PE: valor da especialização por nível (+ mod. chave uma vez)." onClick={()=>{const [v1,,fx]=VIDA[f.esp],c=M("CON"),pv=v1+c+(nivel-1)*(fx+c),pn=PEN[f.esp],pe=f.esp==="Restringido"?0:pn*nivel+(["Especialista em Técnica","Controlador","Suporte"].includes(f.esp)?M(f.chave):0),es=f.esp==="Restringido"?4*nivel:f.est[1];setF(p=>({...p,pv:[pv,pv],pe:[pe,pe],est:[es,es]}))}}>Calcular PV/PE/Estamina máx.</button>
+    <button className="flex-1 text-xs min-h-[44px] rounded-lg bg-fm-sf2 hover:bg-fm-lin px-3 py-2 transition-colors" title="PV: fixo do 1º nível + valor fixo por nível + CON. PE: valor da especialização por nível (+ mod. chave uma vez). Bônus de treinamento, aliados e anatomia ficam fora da base e são somados à parte; os valores atuais são enchidos até o máximo com bônus." onClick={()=>{const [v1,,fx]=VIDA[f.esp],c=M("CON"),pv=v1+c+(nivel-1)*(fx+c),pn=PEN[f.esp],pe=f.esp==="Restringido"?0:pn*nivel+(["Especialista em Técnica","Controlador","Suporte"].includes(f.esp)?M(f.chave):0),es=f.esp==="Restringido"?4*nivel:f.est[1];const b2=calcularBonus({...f,pv:[pv,pv],pe:[pe,pe],est:[es,es]},nivel,B);setF(p=>({...p,pv:[b2.pvMax,pv],pe:[b2.peMax,pe],est:[b2.estMax,es]}))}}>Calcular PV/PE/Estamina máx.</button>
    </div>
   </section>
 
   <section className="bg-fm-sf border border-fm-lin rounded-xl p-3 space-y-3">
    <b className="text-fm-acc2 text-sm">Atributos e níveis de aptidão</b>
    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">{ATTRS.map(([k])=><div key={k} className="bg-fm-sf2 rounded-lg p-2"><div className="text-xs text-gray-400">{k}</div><div className="text-lg font-bold tabular-nums">{f.attrs[k]}</div><div className="text-xs text-fm-acc2 tabular-nums">{sg(M(k))}</div></div>)}</div>
-   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{["Aura","Controle e Leitura","Domínio","Barreira","Energia Reversa"].map(k=><label key={k} className="bg-fm-sf2 rounded-lg p-2 text-center block"><div className="text-[11px] text-gray-400">{k}</div><input aria-label={"Nível de aptidão: "+k} type="number" min="0" max="5" step="1" className="w-full text-center text-lg font-bold tabular-nums bg-transparent border border-fm-lin rounded mt-1" value={num((f.aptN||{})[k])} onChange={e=>set("aptN",{...(f.aptN||{}),[k]:Math.max(0,Math.min(5,num(e.target.value)))})}/><div className="text-[10px] text-gray-500">de 5</div></label>)}</div>
+   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{["Aura","Controle e Leitura","Domínio","Barreira","Energia Reversa"].map(k=><label key={k} className="bg-fm-sf2 rounded-lg p-2 text-center block"><div className="text-[11px] text-gray-400">{k}</div><input aria-label={"Nível de aptidão: "+k} type="number" min="0" max="5" step="1" className="w-full text-center text-lg font-bold tabular-nums bg-transparent border border-fm-lin rounded mt-1" value={num((f.aptN||{})[k])} onChange={e=>set("aptN",{...(f.aptN||{}),[k]:Math.max(0,Math.min(5,num(e.target.value)))})}/><div className="text-[10px] text-gray-500">{bn.aptN[k]?<span className="text-fm-acc2">{"+"+bn.aptN[k]+" bônus = "+aptEf(k)+" de 5"}</span>:"de 5"}</div></label>)}</div>
    <p className="text-xs text-gray-400">Energia Reversa: requer nível 8, Controle e Leitura 3 e Feitiçaria Treinada. {podeAprenderEnergiaReversa?"Pré-requisitos atendidos.":"Pré-requisitos ainda não atendidos."}</p>
   </section>
 
@@ -180,22 +185,48 @@ const Status=(...args)=>renderStatus({Avatar,f,nivel,temEnergiaReversa,set,prepa
   </section>}
 
  <section className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-2">
-   <Bar label="PV — Pontos de Vida" color="#ef4444" val={f.pv} onChange={v=>set("pv",v)}/>
-   {f.esp==="Restringido"?<Bar label="Estamina" color="#f59e0b" val={f.est} onChange={v=>set("est",v)}/>:<Bar label="PE — Energia Amaldiçoada" color="#8b5cf6" val={f.pe} onChange={v=>set("pe",v)}/>}
+   <Bar label="PV — Pontos de Vida" color="#ef4444" val={[Math.min(f.pv[0],bn.pvMax),bn.pvMax]} onChange={v=>set("pv",[v[0],Math.max(0,v[1]-bn.bonus.pv)])}/>
+   {f.esp==="Restringido"?<Bar label="Estamina" color="#f59e0b" val={[Math.min(f.est[0],bn.estMax),bn.estMax]} onChange={v=>set("est",[v[0],Math.max(0,v[1]-bn.bonus.est)])}/>:<Bar label="PE — Energia Amaldiçoada" color="#8b5cf6" val={[Math.min(f.pe[0],bn.peMax),bn.peMax]} onChange={v=>set("pe",[v[0],Math.max(0,v[1]-bn.bonus.pe)])}/>}
    {f.esp==="Especialista em Combate"&&<Bar label="PP — Pontos de Preparo" color="#f97316" val={[f.pp?.[0]||0,preparoMax]} onChange={v=>set("pp",[Math.max(0,Math.min(preparoMax,v[0])),preparoMax])}/>}
-   {(temEnergiaReversa||((f.aptN||{})["Energia Reversa"]||0)>0||(f.per||[0,0])[1]>0)&&<Bar label="PER — Energia Reversa" color="#34d399" val={f.per||[0,0]} onChange={v=>set("per",[Math.max(0,Math.min(Math.max(0,v[1]),v[0])),Math.max(0,v[1])])}/>}
+   {(temEnergiaReversa||aptEf("Energia Reversa")>0||(f.per||[0,0])[1]>0)&&<Bar label="PER — Energia Reversa" color="#34d399" val={f.per||[0,0]} onChange={v=>set("per",[Math.max(0,Math.min(Math.max(0,v[1]),v[0])),Math.max(0,v[1])])}/>}
   </section>
 
   <section className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-   {[["Bônus Treino",sg(B)],["Defesa",defesa],["Atenção",atencao],["Deslocamento",(f.desloc-(sobre?4.5:0))+" m"],["Integridade Alma",almaAt+"/"+almaMax],["Iniciativa",sg(M("DES")+num(f.iniOutros))]].map(([l,v])=>
-    <div key={l} className="bg-fm-sf border border-fm-lin rounded-xl p-2"><div className="text-[11px] text-gray-400">{l}</div><div className="text-xl font-bold tabular-nums">{v}</div></div>)}
+   {[["Bônus Treino",sg(B),undefined],["Defesa",defesa,tip("Defesa")],["Atenção",atencao,tip("Atenção","Perícia: Percepção")],["Deslocamento",bn.desloc+" m",tip("Deslocamento")],["Integridade Alma",almaAt+"/"+almaMax,undefined],["Iniciativa",sg(bn.iniciativa),tip("Iniciativa")]].map(([l,v,t])=>
+    <div key={l} title={t} className="bg-fm-sf border border-fm-lin rounded-xl p-2"><div className="text-[11px] text-gray-400">{l}</div><div className="text-xl font-bold tabular-nums">{v}</div></div>)}
   </section>
   <div className="flex flex-wrap gap-3 text-xs text-gray-400 items-center">
    <label>Outros Defesa <input type="number" className="w-14 tabular-nums" value={f.defOutros} onChange={e=>set("defOutros",e.target.value)}/></label>
    <label>Outros Iniciativa <input type="number" className="w-14 tabular-nums" value={f.iniOutros} onChange={e=>set("iniOutros",e.target.value)}/></label>
    <label>Deslocamento (m) <input type="number" className="w-14 tabular-nums" value={f.desloc} onChange={e=>set("desloc",num(e.target.value))}/></label>
-   <span className="flex items-center gap-1">Rolar Iniciativa <DiceBtn onClick={()=>rolar("Iniciativa",[["Mod. DES",M("DES")],...(num(f.iniOutros)?[["Outros",num(f.iniOutros)]]:[])])}/></span>
+   <span className="flex items-center gap-1">Rolar Iniciativa <DiceBtn onClick={()=>rolar("Iniciativa",[["Mod. DES",M("DES")],...(num(f.iniOutros)?[["Outros",num(f.iniOutros)]]:[]),...(bn.bonus.iniciativa?[["Bônus automáticos",bn.bonus.iniciativa]]:[])])}/></span>
   </div>
+  {bn.fontes.length>0&&<details className="bg-fm-sf border border-fm-lin rounded-xl p-3 text-xs">
+   <summary className="cursor-pointer font-semibold text-fm-acc2">Bônus automáticos ({nAtivos}{bn.fontes.length>nAtivos?" · "+(bn.fontes.length-nAtivos)+" pendente(s)":""})</summary>
+   <p className="text-gray-400 mt-2">Somados aos valores exibidos e às rolagens sem alterar os campos base da ficha. Treinamentos, aliados e anatomia: Personagem &gt; Evolução · itens: Inventário · extras: painel logo abaixo.</p>
+   <div className="mt-2 space-y-2">{GRP.map(([g,t])=>{const l=bn.fontes.filter(x=>(x.chave||"").split(":")[0]===g);return l.length>0&&<div key={g}><div className="font-semibold text-gray-400">{t}</div>
+    <ul className="mt-1 space-y-1">{l.map((x,i)=><li key={i} className={x.manual||x.bloqueado?"text-amber-300":"text-gray-300"}>{x.manual||x.bloqueado?<>{x.origem}: {x.nota}</>:<><b className="tabular-nums text-fm-acc2">{sg(x.valor)}</b> {x.alvo} <span className="text-gray-500">— {x.origem}{g==="extra"?" ["+x.cat+"]":""}</span></>}</li>)}</ul></div>})}</div>
+  </details>}
+  <details className="bg-fm-sf border border-fm-lin rounded-xl p-3 text-xs">
+   <summary className="cursor-pointer font-semibold text-fm-acc2">Bônus extras ativos ({extras.filter(x=>x.ativo!==false).length}/{extras.length})</summary>
+   <div className="mt-2 space-y-2">
+    <p className="text-gray-400">Bônus livres de Votos de Restrição, Habilidades, Talentos, Aptidões ou efeitos do Mestre. Só valem enquanto estiverem ativos. Perícia, TR e aptidão pedem o nome (aptidão chega no máximo a 5).</p>
+    {extras.map(x=><div key={x.id} className={"bg-fm-sf2 rounded-lg p-2 space-y-2 "+(x.ativo===false?"opacity-60":"")}>
+     <div className="flex items-center gap-2">
+      <label className="flex items-center gap-2 text-gray-300 min-h-[44px] shrink-0"><input type="checkbox" style={{minWidth:"auto"}} checked={x.ativo!==false} onChange={e=>edEx(x.id,{ativo:e.target.checked})}/>Ativo</label>
+      <input aria-label="Origem do bônus" className="flex-1 min-w-0 min-h-[44px] text-sm" placeholder="Origem (ex.: Voto de silêncio)" value={x.origem||""} onChange={e=>edEx(x.id,{origem:e.target.value})}/>
+      <button aria-label="Remover bônus extra" className="min-h-[44px] min-w-[44px] text-red-300" onClick={()=>setEx(extras.filter(y=>y.id!==x.id))}>✕</button>
+     </div>
+     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
+      <label className={LBX}>Categoria<select className={SELX} value={x.cat||"Outro"} onChange={e=>edEx(x.id,{cat:e.target.value})}>{CATS_EXTRA.map(c=><option key={c}>{c}</option>)}</select></label>
+      <label className={LBX}>Alvo<select className={SELX} value={x.alvo||"Defesa"} onChange={e=>edEx(x.id,{alvo:e.target.value,nome:""})}>{ALVOS_BONUS.map(c=><option key={c}>{c}</option>)}</select></label>
+      {NOMES_EX[x.alvo]?<label className={LBX}>Nome<select className={SELX} value={x.nome||""} onChange={e=>edEx(x.id,{nome:e.target.value})}><option value="">Escolha</option>{NOMES_EX[x.alvo].map(n=><option key={n}>{n}</option>)}</select></label>:<span className="hidden sm:block"/>}
+      <label className={LBX}>Valor<input type="number" step="0.5" className="w-full min-h-[44px] no-spin text-center tabular-nums" value={x.valor??""} onChange={e=>edEx(x.id,{valor:e.target.value})}/></label>
+     </div>
+    </div>)}
+    <button className="px-3 min-h-[44px] rounded-lg bg-fm-sf2 hover:bg-fm-lin text-sm transition-colors" onClick={()=>setEx([...extras,{id:novoId(),origem:"",cat:"Voto",alvo:"Defesa",nome:"",valor:"1",ativo:true}])}>+ Bônus extra</button>
+   </div>
+  </details>
 
   <section>
    <h2 className="font-bold mb-2">Atributos</h2>
@@ -220,10 +251,10 @@ const Status=(...args)=>renderStatus({Avatar,f,nivel,temEnergiaReversa,set,prepa
      {TRS.map(([n,a])=>{const g=f.graus["TR:"+n]||0,o=num(f.outros["TR:"+n]);
       return <div key={n} className="flex items-center gap-2 bg-fm-sf border border-fm-lin rounded-lg p-2">
        <button onClick={()=>set("graus",{...f.graus,["TR:"+n]:(g+1)%3})} className={"text-[11px] w-20 rounded-full py-1 transition-colors "+(g===2?"bg-amber-500 text-black":g===1?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-400")}>{GRAUS[g]}</button>
-       <div className="flex-1"><b>{n}</b> <span className="text-xs text-gray-400">({a})</span></div>
+       <div className="flex-1"><b>{n}</b> <span className="text-xs text-gray-400">({a})</span>{bn.trs[n]?<span className="text-[10px] text-fm-acc2"> auto {sg(bn.trs[n])}</span>:null}</div>
        <input type="number" title="Outros bônus" className="w-12 text-center tabular-nums" value={f.outros["TR:"+n]||0} onChange={e=>set("outros",{...f.outros,["TR:"+n]:e.target.value})}/>
-       <span className="w-10 text-right font-bold tabular-nums">{sg(M(a)+meio+bonusGrau(g)+o)}</span>
-       <DiceBtn onClick={()=>rolar("TR "+n,partesBase(a,g,o))}/>
+       <span className="w-10 text-right font-bold tabular-nums">{sg(M(a)+meio+bonusGrau(g)+o+(bn.trs[n]||0))}</span>
+       <DiceBtn onClick={()=>rolar("TR "+n,partesBase(a,g,o,bn.trs[n]))}/>
       </div>})}
     </div>
    </section>
@@ -248,10 +279,10 @@ const Status=(...args)=>renderStatus({Avatar,f,nivel,temEnergiaReversa,set,prepa
      return <div key={n} className="flex items-center gap-2 bg-fm-sf border border-fm-lin rounded-lg p-2">
       <button onClick={()=>set("graus",{...f.graus,[n]:(g+1)%3})} className={"text-[11px] w-20 rounded-full py-1 transition-colors "+(g===2?"bg-amber-500 text-black":g===1?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-400")}>{GRAUS[g]}</button>
       <div className="flex-1 leading-tight"><b>{n}</b> <span className="text-xs text-gray-400">({a})</span>
-       <div className="text-[10px] text-gray-500">{req?"requer treino ":""}{comp?"· complementar":""}</div></div>
+       <div className="text-[10px] text-gray-500">{req?"requer treino ":""}{comp?"· complementar":""}{bn.pericias[n]?<span className="text-fm-acc2">{" · auto "+sg(bn.pericias[n])}</span>:null}</div></div>
       <input type="number" title="Outros bônus" className="w-12 text-center tabular-nums" value={f.outros[n]||0} onChange={e=>set("outros",{...f.outros,[n]:e.target.value})}/>
-      <span className="w-10 text-right font-bold tabular-nums">{sg(M(a)+meio+bonusGrau(g)+o)}</span>
-      <DiceBtn onClick={()=>rolar(n,partesBase(a,g,o),bloq?"Esta perícia exige treinamento segundo o livro.":null)}/>
+      <span className="w-10 text-right font-bold tabular-nums">{sg(M(a)+meio+bonusGrau(g)+o+(bn.pericias[n]||0))}</span>
+      <DiceBtn onClick={()=>rolar(n,partesBase(a,g,o,bn.pericias[n]),bloq?"Esta perícia exige treinamento segundo o livro.":null)}/>
      </div>})}
    </div>
   </section>

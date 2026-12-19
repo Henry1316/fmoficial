@@ -3,6 +3,8 @@ import {DB} from '../data/index.js';
 import {novoId} from '../utils/id.js';
 import {UI} from '../components/UI.jsx';
 import {num} from '../utils/calc.js';
+import {PERICIAS,TRS} from '../data/regras.js';
+import {APTS} from '../utils/bonus.js';
 
 export default function renderInventario(ctx,...args){
  const {fm,nivel,set,f,M,meio,B,atacar,ocup,limite,CARD,imposs,sobre,bonUni,setFm,PRI,upd,DiceBtn}=ctx;
@@ -17,6 +19,20 @@ export default function renderInventario(ctx,...args){
   const propsDe=(p)=>(p||"").split(",").map(x=>x.trim().replace(/\s*\[.*?\]/,"").replace(/\s+(?:d\d+|Ct|Pf|Im)$/i,"").toLowerCase()).filter(x=>EQ.PROP[x]);
   const atk=(it)=>{const dist=/dist|arremesso/i.test((it.s||"")+(it.c||"")),a=dist?"DES":(/fineza/i.test(it.p||"")&&M("DES")>M("FOR")?"DES":"FOR"),bn=BON[it.grau]||0;const pb=[["Mod. "+a,M(a)],["½ Nível",meio],...(it.tr!==false?[["Treinamento",B]]:[])];const dn=(it.dano||"").split("/")[0].replace(/\s*(Ct|Im|Pf)\s*$/,""),mod=M(a)+bn;const m=(it.crit&&it.crit!=="-"?num(it.crit):(f.margem||20))-((it.encs||[]).includes("Certeira")?1:0);atacar(it.n+(it.grau?" ("+it.grau+" grau)":""),pb,/\d+d\d+/.test(dn)?dn+(mod>=0?"+":"")+mod:"",m,bn?["Bônus de arma: +"+bn+" de dano"]:[])};
   const pct=Math.min(100,ocup/limite*100);
+  const ALVOS=["PV","PE","Estamina","Defesa","Deslocamento","Iniciativa","Atenção","Perícia","TR","Aptidão"],NOMES={"Perícia":PERICIAS.map(p=>p[0]),"TR":TRS.map(t=>t[0]),"Aptidão":APTS},SEL="w-full min-h-[44px] bg-fm-sf2 border border-fm-lin rounded-lg px-2 text-sm";
+  const BonPanel=(it)=>{const l=Array.isArray(it.bon)?it.bon:[],ed=(k,p)=>upd(it.id,{bon:l.map((x,j)=>j===k?{...x,...p}:x)});
+   return <details className="bg-fm-sf2 rounded-lg p-3 text-xs">
+    <summary className="cursor-pointer min-h-[36px] flex items-center gap-2 text-gray-300"><b className="text-fm-acc2">Bônus</b><span className="tabular-nums text-gray-400">({l.length})</span>{l.length>0&&!it.eq&&<span className="text-amber-300">só vale com o item equipado</span>}</summary>
+    <div className="space-y-2 mt-2">
+     <p className="text-gray-400">Bônus numéricos opcionais somados à ficha enquanto o item estiver equipado. Perícia, TR e Aptidão pedem o nome.</p>
+     {l.map((x,k)=><div key={k} className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_5rem_auto] gap-2 items-end">
+      <label className={LB}>Alvo<select className={SEL} value={x.a||"Defesa"} onChange={e=>ed(k,{a:e.target.value,n:""})}>{ALVOS.map(a=><option key={a}>{a}</option>)}</select></label>
+      {NOMES[x.a]?<label className={LB}>Nome<select className={SEL} value={x.n||""} onChange={e=>ed(k,{n:e.target.value})}><option value="">Escolha</option>{NOMES[x.a].map(n=><option key={n}>{n}</option>)}</select></label>:<span className="hidden sm:block"/>}
+      <label className={LB}>Valor<input type="number" step="0.5" className="w-full min-h-[44px] no-spin text-center tabular-nums" value={x.v??""} onChange={e=>ed(k,{v:e.target.value})}/></label>
+      <button aria-label="Remover bônus" className="min-h-[44px] min-w-[44px] text-red-300" onClick={()=>upd(it.id,{bon:l.filter((_,j)=>j!==k)})}>✕</button>
+     </div>)}
+     <button className="px-3 min-h-[44px] rounded-lg bg-fm-sf hover:bg-fm-lin text-sm transition-colors" onClick={()=>upd(it.id,{bon:[...l,{a:"Defesa",n:"",v:"1"}]})}>+ Bônus</button>
+    </div></details>};
   const Chip=(on,t,fn)=><button key={t} onClick={fn} className={"px-3 min-h-[36px] rounded-full text-xs transition-colors "+(on?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-300 hover:bg-fm-lin")}>{t}</button>;
   const Cat=(key,nome,res,desc,onAdd,badges)=><details key={key} className="group bg-fm-sf border border-fm-lin rounded-xl">
    <summary className="cursor-pointer list-none flex items-center justify-between gap-2 p-3 min-h-[44px]"><span className="flex items-center gap-2 min-w-0 flex-wrap"><span className="text-fm-acc2 group-open:rotate-180 transition-transform">▾</span><b className="text-white">{nome}</b>{res&&<span className="text-xs text-fm-acc2 tabular-nums">{res}</span>}</span>
@@ -75,7 +91,7 @@ export default function renderInventario(ctx,...args){
      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
       <label className={LB}>Qtd<input type="number" className="w-full no-spin text-center tabular-nums" value={it.q} onChange={e=>upd(it.id,{q:e.target.value})}/></label>
       <label className={LB}>Espaços<input type="number" step="0.5" className="w-full no-spin text-center tabular-nums" value={it.e} onChange={e=>upd(it.id,{e:e.target.value})}/></label>
-      {(it.t==="uniforme"||it.t==="escudo"||it.t==="arma")&&<label className="flex items-center gap-2 text-sm text-gray-300 min-h-[44px] col-span-2 sm:col-span-1"><input type="checkbox" style={{minWidth:"auto"}} checked={!!it.eq} onChange={e=>upd(it.id,{eq:e.target.checked})}/>Equipado</label>}
+      <label className="flex items-center gap-2 text-sm text-gray-300 min-h-[44px] col-span-2 sm:col-span-1"><input type="checkbox" style={{minWidth:"auto"}} checked={!!it.eq} onChange={e=>upd(it.id,{eq:e.target.checked})}/>Equipado</label>
      </div>
      {it.t==="arma"&&<div className="space-y-2"><div className="grid grid-cols-[1fr_1fr_auto] gap-3 items-end text-xs text-gray-400">
       <label className={LB}>Dano<input className="w-full tabular-nums" value={it.dano} onChange={e=>upd(it.id,{dano:e.target.value})}/></label>
@@ -90,6 +106,7 @@ export default function renderInventario(ctx,...args){
      </div>}
      {encs.map(n=>{const e=EQ.ENC.find(x=>x.n===n);return <details key={n} className="bg-fm-sf2 rounded-lg p-3 text-xs"><summary className="cursor-pointer flex justify-between items-center min-h-[28px]"><b className="text-fm-acc2">{n}</b><button className="text-red-300 min-h-[28px] px-2" onClick={ev=>{ev.preventDefault();upd(it.id,{encs:encs.filter(x=>x!==n)})}}>remover</button></summary><p className="mt-1 text-gray-300">{e?e.d:""}</p></details>})}
      {it.t==="arma"&&propsDe(it.p).length>0&&<details className="text-xs"><summary className="cursor-pointer min-h-[36px] flex items-center text-gray-400">Propriedades da arma</summary>{propsDe(it.p).map(k=><p key={k} className="mt-1"><b className="text-fm-acc2 capitalize">{k}.</b> {EQ.PROP[k]}</p>)}</details>}
+     {BonPanel(it)}
      <label className={LB}>Notas<input className="w-full text-xs" placeholder="Notas" value={it.notas||""} onChange={e=>upd(it.id,{notas:e.target.value})}/></label>
     </div>})}
    </div>}
