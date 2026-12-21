@@ -20,6 +20,14 @@ import renderNotas from './pages/Notas.jsx';
 import renderLevelUp from './pages/LevelUp.jsx';
 import renderStatus from './pages/Status.jsx';
 import renderWizard from './pages/Wizard.jsx';
+import {fbMsg} from './lib/firebase.js';
+import Topbar from './components/Topbar.jsx';
+import MenuDrawer from './components/MenuDrawer.jsx';
+import Inicio from './components/Inicio.jsx';
+import Personagens from './components/Personagens.jsx';
+import Referencias from './components/Referencias.jsx';
+
+const WZ0={passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1};
 
 export default function App(){
  const [f,setF]=useState(load);
@@ -29,8 +37,10 @@ export default function App(){
  const uv=(k,d="")=>ui[k]??d,setU=(k,v)=>setUi(p=>({...p,[k]:v})),campo=(k,d="")=>({value:uv(k,d),onChange:e=>setU(k,e.target.value)});
  const [modo,setModo]=useState("normal");
  const [tab,setTab]=useState("ficha");
- const [mestre,setMestre]=useState(false);
- const [conta,setConta]=useState(false),{user}=useAuth(),nuvem=useNuvem(f,setF,user);
+ const [tela,setTela]=useState("inicio"),[menu,setMenu]=useState(false);
+ const setMestre=v=>setTela(v?"campanhas":"personagens");
+ useEffect(()=>{window.scrollTo(0,0)},[tela]);
+ const [conta,setConta]=useState(false),{user,disponivel,entrarGoogle,sair}=useAuth(),nuvem=useNuvem(f,setF,user);
  const [busca,setBusca]=useState("");
  const [sub,setSub]=useState("base");
  const [fe,setFe]=useState({});
@@ -43,7 +53,7 @@ export default function App(){
  const [avOk,setAvOk]=useState(false);
  useEffect(()=>{const lista=[...Object.keys(PERS).map(k=>"assets/personagens/"+k+".jpg"),...[...Object.keys(PERS),"familia"].map(k=>"assets/personagens/tinta/"+k+".webp")];let feitos=0;const bad=[];
   lista.forEach(u=>{const im=new Image();const fim=()=>{feitos++;if(feitos===lista.length)setFaltam({bad,total:lista.length})};im.onload=fim;im.onerror=()=>{bad.push(u);fim()};im.src=u})},[]);
- const [wz,setWz]=useState({passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1});
+ const [wz,setWz]=useState(WZ0);
  useEffect(()=>{const c=ACC[f.pronto?f.esp:wz.esp]||["#7c3aed","#8b5cf6","#a78bfa"],r=document.documentElement.style;r.setProperty("--acc",c[0]);r.setProperty("--acc2",c[1]);r.setProperty("--accl",c[2])},[f.esp,wz.esp,f.pronto]);
  useEffect(()=>{salvar(KEY,f)},[f]);
  const set=(k,v)=>setF(p=>({...p,[k]:v}));
@@ -131,9 +141,25 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
  const Wizard=(...args)=>renderWizard({wz,setWz,setF,setTab,Aviso,setMestre,setConta,user,CARD,PRI,BTN,set},...args);
 
  const PainelConta=conta?<ContaPainel user={user} nuvem={nuvem} f={f} mestre={null} onFechar={()=>setConta(false)}/>:null;
- if(mestre)return <Mestre onSair={()=>setMestre(false)}/>;
- if(!f.pronto)return <>{Wizard()}{PainelConta}</>;
- return <>{PainelConta}<Decoracao key={tab} par={DECO_TAB[tab]||DECO_TAB.ficha}/>{Aviso()}<div className="palco max-w-5xl mx-auto p-3 sm:p-5 space-y-4">
+ const entrar=async()=>{if(!disponivel){setConta(true);return}try{await entrarGoogle();setTela("personagens")}catch(e){UI.toast(fbMsg(e),"erro")}};
+ const sairConta=async()=>{try{await sair();setTela("inicio")}catch(e){UI.toast(fbMsg(e),"erro")}};
+ const abrirFicha=()=>{setTab("ficha");setTela("ficha")};
+ const novoPersonagem=()=>{setWz(WZ0);abrirFicha()};
+ const ativa=f.pronto?{nome:f.nome,esp:f.esp,origem:f.origem,nivel,retrato:f.retrato,pv:Math.min(f.pv[0],bn.pvMax)+"/"+bn.pvMax,
+  recurso:f.esp==="Restringido"?["Estamina",Math.min(f.est[0],bn.estMax)+"/"+bn.estMax]:["PE",Math.min(f.pe[0],bn.peMax)+"/"+bn.peMax]}:null;
+ // Topbar, menu e painel de conta ficam sempre montados; só o conteúdo muda.
+ const moldura=conteudo=><>
+  <Topbar usuario={user} onMenu={()=>setMenu(true)} onInicio={()=>setTela("inicio")} onEntrar={entrar} onPersonagens={()=>setTela("personagens")}/>
+  <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
+  {PainelConta}
+  <main className="pt-[60px]">{conteudo}</main>
+ </>;
+ if(tela==="inicio")return moldura(<Inicio usuario={user} onEntrar={entrar} onContinuar={()=>setTela("personagens")} onNavegar={setTela}/>);
+ if(tela==="personagens")return moldura(<Personagens usuario={user} nuvem={nuvem} ativa={ativa} onAcessar={abrirFicha} onNovo={novoPersonagem} onConta={()=>setConta(true)}/>);
+ if(tela==="campanhas")return moldura(<Mestre onSair={()=>setMestre(false)}/>);
+ if(tela==="referencias")return moldura(<Referencias/>);
+ if(!f.pronto)return moldura(Wizard());
+ return moldura(<><Decoracao key={tab} par={DECO_TAB[tab]||DECO_TAB.ficha}/>{Aviso()}<div className="palco max-w-5xl mx-auto p-3 sm:p-5 space-y-4">
   <Heroi><header className="flex flex-wrap items-center justify-between gap-3">
    <div className="flex items-center gap-3">{Avatar(56)}<div><h1 className="jp text-2xl sm:text-3xl font-extrabold tracking-tight"><span className="text-fm-acc2">F&amp;M:</span> Feiticeiros</h1><p className="text-xs text-gray-300">{f.nome||"Feiticeiro sem nome"}{f.esp?" · "+f.esp:""}{f.nivel?" · Nível "+f.nivel:""}</p></div></div>
    <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -147,7 +173,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
    </div>
   </header></Heroi>
 
- <div className="sticky top-0 z-30 bg-fm-bg/95 pb-1 pt-1 space-y-1">{Status()}
+ <div className="sticky top-[60px] z-30 bg-fm-bg/95 pb-1 pt-1 space-y-1">{Status()}
   <nav className="navprinc grid grid-cols-5 gap-1 p-1 bg-fm-sf border border-fm-lin rounded-2xl" aria-label="Seções do site">
    {GRUPOS.map(g=>{const ativo=g.id===grupoAtual.id,alerta=g.id==="combate"&&f.pv[0]<=0;return <button key={g.id} onClick={()=>irTab(ativo?tab:g.tabs[0][0])} aria-current={ativo?"page":undefined} className={"relative min-h-[44px] px-1 rounded-xl text-[11px] sm:text-sm font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(ativo?"bg-fm-acc text-white":"text-gray-300 hover:bg-fm-sf2")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:NAVI[g.id]}}/><span>{g.nome}</span>{alerta&&<span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-red-500" title="PV 0: veja Vida e Alma"/>}</button>})}
    </nav>
@@ -305,5 +331,5 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
     <button className="mt-4 min-h-[44px] px-5 rounded-xl bg-fm-acc hover:bg-fm-acc2 text-white transition-colors" onClick={()=>setRes(null)}>Fechar</button>
    </div>
   </div>}
- </div></>;
+ </div></>);
 }

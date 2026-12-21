@@ -8,7 +8,8 @@ export const ESPERA_SALVAR=2500;
 const colFichas=uid=>collection(db,"users",uid,"fichas");
 const docFicha=(uid,id)=>doc(db,"users",uid,"fichas",id);
 // O conteúdo vai como texto (campo "dados"): o Firestore não aceita arrays dentro de arrays e a ficha tem vários.
-const resumo=(id,c)=>({id,nome:c.nome||"",nivel:Number(c.nivel)||1,atualizado:c.atualizado||0});
+const visual=dados=>{try{const f=JSON.parse(dados||"{}");return {esp:f.pronto?f.esp||"":"",retrato:f.retrato||""}}catch(e){return {esp:"",retrato:""}}};
+const resumo=(id,c)=>({id,nome:c.nome||"",nivel:Number(c.nivel)||1,atualizado:c.atualizado||0,...visual(c.dados)});
 
 export async function listarFichas(uid){
  const q=await getDocs(colFichas(uid)),l=[];
