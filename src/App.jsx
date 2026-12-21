@@ -26,6 +26,7 @@ import MenuDrawer from './components/MenuDrawer.jsx';
 import Inicio from './components/Inicio.jsx';
 import Personagens from './components/Personagens.jsx';
 import Referencias from './components/Referencias.jsx';
+import AjudaModal from './components/AjudaModal.jsx';
 
 const WZ0={passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1};
 
@@ -152,7 +153,8 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   <Topbar usuario={user} onMenu={()=>setMenu(true)} onInicio={()=>setTela("inicio")} onEntrar={entrar} onPersonagens={()=>setTela("personagens")}/>
   <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
   {PainelConta}
-  <main className="pt-[60px]">{conteudo}</main>
+  <main className="pt-[60px] pb-16 sm:pb-0">{conteudo}</main>
+  <AjudaModal oculto={menu||conta||!!res||!!lv}/>
  </>;
  if(tela==="inicio")return moldura(<Inicio usuario={user} onEntrar={entrar} onContinuar={()=>setTela("personagens")} onNavegar={setTela}/>);
  if(tela==="personagens")return moldura(<Personagens usuario={user} nuvem={nuvem} ativa={ativa} onAcessar={abrirFicha} onNovo={novoPersonagem} onConta={()=>setConta(true)}/>);
