@@ -1,10 +1,11 @@
 import React,{useState,useEffect,useRef,useMemo,useCallback} from 'react';
-import {fbAtivo,fbMsg} from '../lib/firebase.js';
+import {doc,onSnapshot} from 'firebase/firestore';
+import {db,fbAtivo,fbMsg} from '../lib/firebase.js';
 import {INIT} from '../data/regras.js';
 import {KEY} from '../utils/storage.js';
 import {UI} from '../components/UI.jsx';
 import {normalizarFicha,empacotar,hashTexto} from '../utils/fichaNuvem.js';
-import {listarFichas,lerFicha,salvarFicha,criarFicha,excluirFicha,criarSalvador,lerFichaLegada,publicarNaCampanha,campanhaExiste,sairDaCampanha} from '../services/fichasService.js';
+import {listarFichas,lerFicha,salvarFicha,criarFicha,excluirFicha,criarSalvador,lerFichaLegada,publicarNaCampanha,campanhaExiste,sairDaCampanha,edicaoPendente,gravarVisto} from '../services/fichasService.js';
 
 const BK=KEY+"-backup-local",MARCA="fm-feiticeiros-import-v1",ATIVA="fm-feiticeiros-ficha-ativa-v1";
 const ler=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
@@ -32,7 +33,7 @@ export function useNuvem(f,setF,user){
    if(p.id!==idRef.current)return;
    ult.current=r.dados;setInfo({erro:"",quando:r.atualizado});setStatus(dadosOuNull(fRef.current)===r.dados?"salvo":"salvando");
    setFichas(l=>l.map(x=>x.id===p.id?{...x,nome:p.ficha.nome||"",nivel:Number(p.ficha.nivel)||1,atualizado:r.atualizado}:x).sort((a,b)=>b.atualizado-a.atualizado));
-   try{await publicarNaCampanha(p.uid,p.ficha,r.dados,r.atualizado)}catch(e){setInfo({erro:"A ficha foi salva, mas não foi possível enviar à campanha "+p.ficha.campanha+". Saia dela e entre de novo.",quando:r.atualizado})}
+   try{await publicarNaCampanha(p.uid,p.ficha,r.dados,r.atualizado,p.id)}catch(e){setInfo({erro:"A ficha foi salva, mas não foi possível enviar à campanha "+p.ficha.campanha+". Saia dela e entre de novo.",quando:r.atualizado})}
   }catch(e){
    if(ehOffline(e)){setStatus("offline");return}
    setInfo(i=>({...i,erro:msgErro(e)}));setStatus("erro");
@@ -178,6 +179,34 @@ export function useNuvem(f,setF,user){
  const entrarCamp=async code=>{code=(code||"").trim().toUpperCase();if(!code)return "Digite o código.";try{const c=await campanhaExiste(code);if(!c)return "Código de campanha não encontrado.";setF(p=>({...p,campanha:code}));return "Você entrou na campanha "+c.nome+". O mestre verá sua ficha."}catch(e){return fbMsg(e)}};
  const sairCamp=async()=>{try{if(fRef.current.campanha&&uidRef.current)await sairDaCampanha(uidRef.current,fRef.current.campanha)}catch(e){}setF(p=>({...p,campanha:""}));return "Você saiu da campanha."};
 
+ // Escuta o próprio documento na campanha. Só lê: nada é gravado até o jogador responder.
+ const [aviso,setAviso]=useState(null);
+ useEffect(()=>{
+  const codigo=f.campanha;setAviso(null);
+  if(!fbAtivo||!uid||!codigo)return;
+  return onSnapshot(doc(db,"campanhas",codigo,"jogadores",uid),sn=>{
+   const c=sn.data(),e=edicaoPendente(c,codigo,uid);
+   setAviso(e?{...e,codigo,uid,fichaId:c.fichaId||null,texto:c.ficha||c.dados}:null);
+  },()=>setAviso(null));
+ },[uid,f.campanha]);
+ const outraFicha=!!(aviso&&aviso.fichaId&&aviso.fichaId!==fichaId);
+ const aplicarMestre=()=>{
+  if(!aviso||outraFicha)return "";
+  try{
+   const m=normalizarFicha(JSON.parse(aviso.texto)),nova={...fRef.current};
+   (aviso.campos||Object.keys(m)).forEach(k=>{if(k!=="campanha")nova[k]=m[k]});
+   gravarVisto(aviso.codigo,aviso.uid,aviso.id);setAviso(null);
+   setF(nova); // o salvamento automático grava na nuvem e republica na campanha
+   return "Alterações do Mestre aplicadas.";
+  }catch(e){return "Não foi possível ler a ficha enviada pelo Mestre."}
+ };
+ const ignorarMestre=async()=>{
+  if(!aviso)return;
+  gravarVisto(aviso.codigo,aviso.uid,aviso.id);setAviso(null);
+  const a=fRef.current,d=dadosOuNull(a);
+  if(d&&!outraFicha&&idRef.current)try{await publicarNaCampanha(aviso.uid,a,d,Date.now(),idRef.current)}catch(e){}
+ };
+
  const statusExibido=!fbAtivo||!uid?"convidado":(!online?"offline":status);
- return {status:statusExibido,fichas,fichaId,info,temLocalParaImportar,abrir,novaFicha,excluir,importarLocal,salvar,carregar,entrarCamp,sairCamp};
+ return {status:statusExibido,fichas,fichaId,info,temLocalParaImportar,abrir,novaFicha,excluir,importarLocal,salvar,carregar,entrarCamp,sairCamp,mestre:{aviso,outraFicha,aplicar:aplicarMestre,ignorar:ignorarMestre}};
 }

@@ -10,6 +10,7 @@ import {num,sg,mod} from '../utils/calc.js';
 import {ContaPainel} from '../components/ContaPainel.jsx';
 import {ATTRS} from '../data/regras.js';
 import {DB} from '../data/index.js';
+import {FichaMestreModal} from '../components/FichaMestreModal.jsx';
 import {Catalogo} from '../components/Catalogo.jsx';
 import {BTN as BOTAO,BTN_PRIMARIO,CORPO,TITULO,asset} from '../components/estilo.js';
 
@@ -103,6 +104,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
 .toasts>div{background:#121214!important;border-color:#b91c1c!important;color:#f2efe9!important}
 .toasts>div>span{background:#b91c1c!important}`;
  return <div className={"mm min-h-[calc(100vh-60px)] bg-[#0b0b0c] text-[#f2efe9] "+CORPO}><style>{TEMA}</style><div className="max-w-[1120px] mx-auto px-5 sm:px-6 pt-10 pb-20 space-y-4">
+  {ui.ficha&&<FichaMestreModal codigo={st.camp} jogadorUid={ui.ficha} nomeMestre={(user&&user.displayName)||"Mestre"} onFechar={()=>U("ficha",null)}/>}
   {contaM&&<ContaPainel user={user} nuvem={null} f={null} mestre={{st,setSt,up}} onFechar={()=>setContaM(false)}/>}
   <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#27272a] pb-5">
    <div className="min-w-0"><h1 className={"text-[clamp(2.4rem,5vw,3.6rem)] font-extrabold leading-[0.95] break-words "+TITULO}>{vista==="lista"?"Campanhas":atualC?atualC.nome||"Campanha":"Mesa do Mestre"}</h1>
@@ -144,7 +146,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
      {(f.pvt||0)>0&&<span className="text-xs text-[#f2efe9] tabular-nums">+{f.pvt} PV temp.</span>}
      <span className="text-xs text-[#9b968e] tabular-nums">Def <b className="text-[#f2efe9]">{p.def}</b> · Aten <b className="text-[#f2efe9]">{p.aten}</b> · Ini <b className="text-[#f2efe9]">{sg(p.ini)}</b></span>
      <label className={LB}>Rolou<input type="number" className={"w-14 "+NI} value={j.ini??""} onChange={e=>setIni(j.id,e.target.value)}/></label>
-     <span className="ml-auto flex gap-1"><button className={BTN+" min-h-[44px]"} onClick={()=>U("j"+j.id,!ab)}>{ab?"Minimizar":"Detalhes"}</button><button aria-label="Remover jogador" className={BTN+" min-h-[44px] text-[#b91c1c]"} onClick={async()=>await UI.confirm("Remover "+(f.nome||"jogador")+"?")&&up({jog:st.jog.filter(x=>x.id!==j.id)})}>✕</button></span></div>
+     <span className="ml-auto flex gap-1"><button className={BTN+" min-h-[44px]"} onClick={()=>fbAtivo&&user&&st.camp&&j.uid?U("ficha",j.uid):U("j"+j.id,!ab)}>{ab?"Minimizar":"Detalhes"}</button><button aria-label="Remover jogador" className={BTN+" min-h-[44px] text-[#b91c1c]"} onClick={async()=>await UI.confirm("Remover "+(f.nome||"jogador")+"?")&&up({jog:st.jog.filter(x=>x.id!==j.id)})}>✕</button></span></div>
     <div className="flex flex-wrap items-end gap-x-4 gap-y-2 text-xs">
      <label className={LB}>Valor<input type="number" className={"w-16 "+NI} placeholder="valor" value={jv} onChange={e=>U("jv"+j.id,e.target.value)}/></label><button className={BTN+" min-h-[44px]"} onClick={()=>{danoJ(j.id,num(jv));U("jv"+j.id,"")}}>Dano no PV</button><button className={BTN+" min-h-[44px]"} onClick={()=>{curaJ(j.id,num(jv));U("jv"+j.id,"")}}>Cura</button>
      <span className={"tabular-nums pb-3 "+(am.pen?"text-[#b91c1c]":"text-[#f2efe9]")}>Alma: <b>{am.est}</b> ({am.at}/{am.mx}){am.pen>0&&" · −"+am.pen+" nos testes"}</span>

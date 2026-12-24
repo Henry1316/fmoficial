@@ -155,6 +155,11 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   <Topbar usuario={user} onMenu={()=>setMenu(true)} onInicio={()=>setTela("inicio")} onEntrar={entrar} onPersonagens={()=>setTela("personagens")}/>
   <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
   {PainelConta}
+  {nuvem.mestre.aviso&&<div role="alert" className="fixed left-3 right-3 top-[68px] z-50 mx-auto max-w-2xl rounded-[2px] border border-[#27272a] border-l-4 border-l-[#b91c1c] bg-[#121214] p-4 text-sm text-[#f2efe9] font-['IBM_Plex_Sans',sans-serif]">
+   <p className="break-words"><b>O Mestre alterou sua ficha:</b> {nuvem.mestre.aviso.resumo}</p>
+   {nuvem.mestre.outraFicha&&<p className="mt-1 text-[#9b968e]">A alteração é de outra ficha sua. Abra a ficha vinculada à campanha para aplicar.</p>}
+   <div className="mt-3 flex flex-wrap gap-2"><button disabled={nuvem.mestre.outraFicha} onClick={()=>{const m=nuvem.mestre.aplicar();if(m)UI.toast(m)}} className="min-h-[44px] rounded-[2px] bg-[#b91c1c] px-4 font-semibold disabled:opacity-40">Aplicar alterações</button><button onClick={nuvem.mestre.ignorar} className="min-h-[44px] rounded-[2px] border border-[#27272a] px-4 font-semibold">Ignorar</button></div>
+  </div>}
   <main className="pt-[60px] pb-16 sm:pb-0">{conteudo}</main>
   <footer className="border-t border-[#27272a] bg-[#0b0b0c] px-4 pt-4 pb-24 sm:px-20 sm:pb-4 font-['IBM_Plex_Sans',sans-serif] text-xs text-[#9b968e]">
    <div className="mx-auto flex max-w-5xl flex-col items-center gap-1 text-center sm:flex-row sm:justify-between">

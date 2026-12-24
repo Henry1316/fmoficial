@@ -1,4 +1,4 @@
-import {collection,doc,getDoc,getDocs,setDoc,deleteDoc} from 'firebase/firestore';
+import {collection,doc,getDoc,getDocs,setDoc,deleteDoc,runTransaction,deleteField} from 'firebase/firestore';
 import {db} from '../lib/firebase.js';
 import {novoId} from '../utils/id.js';
 import {normalizarFicha,empacotar,criarDebounce} from '../utils/fichaNuvem.js';
@@ -51,9 +51,47 @@ export async function lerFichaLegada(uid){
 }
 
 // Campanhas (recurso já existente no app): espelha a ficha ativa para o mestre ver.
-export async function publicarNaCampanha(uid,ficha,dados,atualizado){
- if(!ficha.campanha)return;
- await setDoc(doc(db,"campanhas",ficha.campanha,"jogadores",uid),{uid,nome:ficha.nome||"",nivel:Number(ficha.nivel)||1,dados,atualizado});
+const docJogador=(codigo,uid)=>doc(db,"campanhas",codigo,"jogadores",uid);
+// "ficha" é texto (o Firestore não aceita arrays dentro de arrays). Fichas muito grandes ficam só em "dados" para não passar de 1 MB.
+const copia=dados=>({dados,ficha:new Blob([dados]).size<450000?dados:deleteField()});
+
+// Último id de edição do Mestre já respondido neste navegador.
+const chaveVisto=(codigo,uid)=>"fm-edicao-mestre-"+codigo+"-"+uid;
+export const lerVisto=(codigo,uid)=>{try{return localStorage.getItem(chaveVisto(codigo,uid))}catch(e){return null}};
+export const gravarVisto=(codigo,uid,id)=>{try{localStorage.setItem(chaveVisto(codigo,uid),id)}catch(e){}};
+export const edicaoPendente=(c,codigo,uid)=>{const e=c&&c.edicaoMestre;return e&&e.id&&e.id!==c.respondida&&e.id!==lerVisto(codigo,uid)?e:null};
+
+export async function publicarNaCampanha(uid,ficha,dados,atualizado,fichaId){
+ const codigo=ficha.campanha;
+ if(!codigo)return;
+ const ref=docJogador(codigo,uid);
+ await runTransaction(db,async tx=>{
+  const d=await tx.get(ref),c=d.exists()?d.data():{};
+  // Enquanto o jogador não responder, a versão do Mestre não é sobrescrita.
+  if(edicaoPendente(c,codigo,uid))return;
+  tx.set(ref,{uid,nome:ficha.nome||"",nivel:Number(ficha.nivel)||1,...copia(dados),atualizado:Math.max(atualizado,(c.atualizado||0)+1),...(fichaId?{fichaId}:{}),...(c.edicaoMestre?{respondida:c.edicaoMestre.id}:{})},{merge:true});
+ });
+}
+
+export async function lerJogadorCampanha(codigo,jogadorUid){
+ const d=await getDoc(docJogador(codigo,jogadorUid));
+ if(!d.exists())throw new Error("O jogador não está mais nesta campanha.");
+ const c=d.data();
+ return normalizarFicha(JSON.parse(c.ficha||c.dados||"{}"));
+}
+
+// Aplica só os campos alterados pelo Mestre sobre a versão mais recente do jogador.
+export async function atualizarFichaPeloMestre(codigo,jogadorUid,fichaAtualizada,resumo,nomeMestre,campos=Object.keys(fichaAtualizada)){
+ const ref=docJogador(codigo,jogadorUid);
+ await runTransaction(db,async tx=>{
+  const d=await tx.get(ref);
+  if(!d.exists())throw new Error("O jogador não está mais nesta campanha.");
+  const c=d.data(),base=normalizarFicha(JSON.parse(c.ficha||c.dados||"{}"));
+  campos.forEach(k=>{if(k!=="campanha")base[k]=fichaAtualizada[k]});
+  const ant=c.edicaoMestre&&c.respondida!==c.edicaoMestre.id?c.edicaoMestre:null,em=Date.now();
+  tx.update(ref,{...copia(empacotar(base)),nome:base.nome||"",nivel:Number(base.nivel)||1,atualizado:Math.max(em,(c.atualizado||0)+1),
+   edicaoMestre:{id:novoId(),em,por:nomeMestre||"Mestre",resumo:(ant?ant.resumo+"; "+resumo:resumo).slice(0,400),campos:[...new Set([...((ant&&ant.campos)||[]),...campos])]}});
+ });
 }
 export async function campanhaExiste(codigo){
  const d=await getDoc(doc(db,"campanhas",codigo));
