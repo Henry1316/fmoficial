@@ -12,11 +12,73 @@ import {ATTRS} from '../data/regras.js';
 import {DB} from '../data/index.js';
 import {FichaMestreModal} from '../components/FichaMestreModal.jsx';
 import {Catalogo} from '../components/Catalogo.jsx';
-import {BTN as BOTAO,BTN_PRIMARIO,CORPO,TITULO,asset} from '../components/estilo.js';
+import {BTN as BOTAO,BTN_PRIMARIO,CORPO,TITULO} from '../components/estilo.js';
+import {capaDe,salvarCapaCampanha} from '../services/fichasService.js';
+
+const CAPA_LARGURA=800,CAPA_LIMITE=400*1024;
+
+// Reduz a imagem para até 800px de largura e converte em JPEG (data URL).
+const comprimirCapa=file=>new Promise((ok,falha)=>{
+ const r=new FileReader();
+ r.onerror=()=>falha(new Error("Não foi possível ler o arquivo."));
+ r.onload=()=>{const im=new Image();
+  im.onerror=()=>falha(new Error("Não foi possível abrir essa imagem. Tente JPG ou PNG."));
+  im.onload=()=>{const z=Math.min(1,CAPA_LARGURA/im.width),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*z));c.height=Math.max(1,Math.round(im.height*z));
+   const x=c.getContext("2d");x.fillStyle="#0b0b0c";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+   const url=c.toDataURL("image/jpeg",.72);
+   // O que vai para o Firestore é o texto, então o limite vale para o tamanho dele.
+   if(url.length>CAPA_LIMITE)falha(new Error("A imagem ficou com mais de 400 KB mesmo reduzida. Escolha uma menor ou recorte antes."));else ok(url)};
+  im.src=r.result};
+ r.readAsDataURL(file);
+});
+
+// Usar com key={src}, para tentar de novo quando o endereço mudar.
+function Capa({src,nome,className,onFalha}){
+ const [quebrou,setQuebrou]=useState(false);
+ if(src&&!quebrou)return <img src={src} alt="" onError={()=>{setQuebrou(true);onFalha&&onFalha()}} className={"block object-cover rounded-[2px] border border-[#27272a] "+className}/>;
+ return <div aria-hidden={!quebrou} className={"flex flex-col items-center justify-center gap-1 rounded-[2px] border border-[#27272a] bg-[#0b0b0c] "+className}>
+  <span className={"text-4xl font-bold leading-none text-[#9b968e] border-b-[3px] border-[#b91c1c] px-2 pb-1 "+TITULO}>{(nome||"C").trim().charAt(0)||"C"}</span>
+  {quebrou&&<span className="text-xs text-[#9b968e]">Imagem indisponível</span>}
+ </div>;
+}
+
+function ModalCapa({camp,onFechar,onSalva}){
+ const atual=capaDe(camp);
+ const [previa,setPrevia]=useState(atual),[link,setLink]=useState(""),[erro,setErro]=useState(""),[quebrada,setQuebrada]=useState(""),[ocupado,setOcupado]=useState("");
+ useEffect(()=>{const esc=e=>{if(e.key==="Escape"&&!ocupado)onFechar()};window.addEventListener("keydown",esc);return()=>window.removeEventListener("keydown",esc)},[ocupado,onFechar]);
+ const escolher=v=>{setErro("");setQuebrada("");setPrevia(v)};
+ const arquivo=async e=>{const file=e.target.files&&e.target.files[0];e.target.value="";if(!file)return;
+  if(!file.type.startsWith("image/")){setErro("Escolha um arquivo de imagem.");return}
+  setOcupado("lendo");setErro("");
+  try{escolher(await comprimirCapa(file))}catch(x){setErro(x.message)}
+  setOcupado("")};
+ const usarLink=()=>{const v=link.trim();
+  if(!/^https?:\/\//i.test(v)){setErro("O link precisa começar com https:// ou http://");return}
+  escolher(v)};
+ const salvar=async()=>{setOcupado("salvando");setErro("");
+  try{onSalva(await salvarCapaCampanha(camp,previa))}
+  catch(x){setErro("Não foi possível salvar a capa: "+fbMsg(x));setOcupado("")}};
+ const B="h-10 px-3 rounded-[2px] border border-[#27272a] text-sm font-semibold text-[#f2efe9] hover:border-[#f2efe9] disabled:opacity-40";
+ const falhou=!!previa&&quebrada===previa;
+ return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onMouseDown={e=>e.target===e.currentTarget&&!ocupado&&onFechar()}>
+  <div role="dialog" aria-modal="true" aria-labelledby="titulo-capa" className="w-full max-w-[480px] max-h-full overflow-y-auto rounded-[2px] border border-[#27272a] bg-[#121214] p-4 space-y-4">
+   <div className="flex items-start justify-between gap-3"><h2 id="titulo-capa" className={"!text-2xl !font-bold leading-none min-w-0 break-words "+TITULO}>Capa de {camp.nome||"Campanha"}</h2>
+    <button type="button" autoFocus className={B} disabled={!!ocupado} onClick={onFechar}>Fechar</button></div>
+   <Capa key={previa} src={previa} nome={camp.nome} className="h-[180px] w-full" onFalha={()=>setQuebrada(previa)}/>
+   <label className={B+" flex items-center justify-center cursor-pointer focus-within:border-[#f2efe9] "+(ocupado?"opacity-40 pointer-events-none":"")}>{ocupado==="lendo"?"Preparando imagem…":"Enviar imagem do aparelho"}<input type="file" accept="image/*" className="sr-only" disabled={!!ocupado} onChange={arquivo}/></label>
+   <div className="flex gap-2"><input type="url" aria-label="Link direto da imagem" placeholder="https://… link direto da imagem" value={link} onChange={e=>setLink(e.target.value)} onKeyDown={e=>e.key==="Enter"&&!ocupado&&usarLink()} className="min-w-0 flex-1 h-10 !bg-[#0b0b0c] !border-[#27272a] px-3 !text-sm"/><button type="button" className={B} disabled={!!ocupado||!link.trim()} onClick={usarLink}>Usar link</button></div>
+   {(erro||falhou)&&<p role="alert" className="rounded-[2px] border border-[#b91c1c] p-3 text-sm">{erro||"Esse endereço não carregou como imagem. Use outro link ou envie o arquivo."}</p>}
+   <div className="flex flex-wrap justify-between gap-2 border-t border-[#27272a] pt-4">
+    <button type="button" className={B} disabled={!!ocupado||!previa} onClick={()=>escolher("")}>Remover capa</button>
+    <button type="button" className="h-10 px-4 rounded-[2px] border border-[#b91c1c] bg-[#b91c1c] text-sm font-semibold text-[#f2efe9] hover:bg-[#991b1b] disabled:opacity-40" disabled={!!ocupado||falhou||previa===atual} onClick={salvar}>{ocupado==="salvando"?"Salvando…":"Salvar capa"}</button>
+   </div>
+  </div>
+ </div>;
+}
 
 export function Mestre({onSair}){
 const DEF0={jog:[],mesa:[],rod:1,lib:[],turno:null,modo:"n",auto:true,comp:false};
- const {user}=useAuth(),[contaM,setContaM]=useState(false);
+ const {user}=useAuth(),[contaM,setContaM]=useState(false),[capaDeId,setCapaDeId]=useState("");
  const [st,setSt]=useState(()=>carregarMesa(DEF0));
  const [rolagens,setRolagens]=useState([]);
  const [tab,setTab]=useState("jog"),[log,setLog]=useState([]),[alvo,setAlvo]=useState(""),[ui,setUi]=useState({}),[fl,setFl]=useState({pat:"Comum",di:1,arq:"Lutador",tam:"Médio",qtd:1,nd:5,nome:"",ori:"Espírito Amaldiçoado",sub:"Comum",fr:MFR[2],ae:false});
@@ -112,7 +174,9 @@ const vivo=o=>{const m=st.mesa.find(x=>x.id===o.k);return !m||m.pv>0||m.dmOn};
  const atualC=camps.find(c=>c.id===st.camp&&c.papel==="Mestre"),n1=(n,s,p)=>n+" "+(n===1?s:p);
  const linhas=[...camps,...(user&&atualC?[]:[{id:"",local:true,nome:"Mesa deste navegador",papel:"Mestre",n:st.jog.length}])];
  const qb=busca.trim().toLowerCase(),vistas=linhas.filter(c=>!qb||[c.nome,c.id,c.papel].some(v=>(v||"").toLowerCase().includes(qb)));
- const CAPAS=["personagens/gojo-sukuna.jpg","personagens/yuta.png","personagens/yuji.png"];
+ const souMestre=c=>!!(user&&c&&c.id&&c.mestre===user.uid);
+ const campCapa=camps.find(c=>c.id===capaDeId&&souMestre(c));
+ const capaSalva=mud=>{setCamps(l=>l.map(c=>c.id===capaDeId?{...c,...mud}:c));setCapaDeId("");UI.toast(capaDe(mud)?"Capa salva.":"Capa removida.")};
  // Vale só enquanto a tela do Mestre está aberta: ajusta painel de conta, catálogo, diálogos e avisos, que são componentes compartilhados.
  const TEMA=`body{background:#0b0b0c}
 .mm,dialog,.toasts{--bg:#0b0b0c;--sf:#121214;--sf2:#121214;--lin:#27272a;--lin2:#27272a;--acc:#b91c1c;--acc2:#991b1b;--accl:#f2efe9;color:#f2efe9}
@@ -132,10 +196,13 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
  return <div className={"mm min-h-[calc(100vh-60px)] bg-[#0b0b0c] text-[#f2efe9] "+CORPO}><style>{TEMA}</style><div className="max-w-[1120px] mx-auto px-5 sm:px-6 pt-10 pb-20 space-y-4">
   {ui.ficha&&<FichaMestreModal codigo={st.camp} jogadorUid={ui.ficha} nomeMestre={(user&&user.displayName)||"Mestre"} onFechar={()=>U("ficha",null)}/>}
   {contaM&&<ContaPainel user={user} nuvem={null} f={null} mestre={{st,setSt,up}} onFechar={()=>setContaM(false)}/>}
+  {campCapa&&<ModalCapa camp={campCapa} onFechar={()=>setCapaDeId("")} onSalva={capaSalva}/>}
+  {vista==="mesa"&&capaDe(atualC)&&<Capa key={capaDe(atualC)} src={capaDe(atualC)} nome={atualC.nome} className="h-[140px] sm:h-[220px] w-full"/>}
   <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#27272a] pb-5">
    <div className="min-w-0"><h1 className={"text-[clamp(2.4rem,5vw,3.6rem)] font-extrabold leading-[0.95] break-words "+TITULO}>{vista==="lista"?"Campanhas":atualC?atualC.nome||"Campanha":"Mesa do Mestre"}</h1>
     <p className="mt-1.5 text-sm text-[#9b968e]">{vista==="lista"?"Acompanhe mesas como jogador ou abra o painel do Mestre.":atualC?"Código da sala: "+atualC.id:"Fichas dos jogadores, biblioteca de inimigos e combate."}</p></div>
    <div className="flex flex-wrap gap-2.5">{vista==="mesa"&&<button className={"h-10 "+BOTAO} onClick={()=>setVista("lista")}>Todas as campanhas</button>}
+    {vista==="mesa"&&souMestre(atualC)&&<button className={"h-10 "+BOTAO} onClick={()=>setCapaDeId(atualC.id)}>Alterar capa</button>}
     <button className={"h-10 "+BOTAO} onClick={onSair}>Voltar às fichas</button>
     {vista==="lista"?<button className={"h-10 "+BTN_PRIMARIO} onClick={()=>setContaM(true)}>{user?"+ Nova campanha":"Entrar para criar campanha"}</button>:<button className={"h-10 "+BOTAO} onClick={()=>setContaM(true)}>{user?"Conta e nuvem":"Entrar / campanha"}</button>}</div>
   </header>
@@ -144,15 +211,16 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
    <input type="search" aria-label="Buscar campanha" placeholder="Buscar campanha ou código..." value={busca} onChange={e=>setBusca(e.target.value)} className="w-full h-[42px] mb-6 !bg-[#121214] !border-[#27272a] px-3.5 !text-sm focus:!border-[#b91c1c]"/>
    {erroCamps&&<p role="alert" className="mb-4 border border-[#b91c1c] rounded-[2px] p-3 text-sm">{erroCamps}</p>}
    {buscando&&<p className="mb-4 text-sm text-[#9b968e]">Carregando campanhas…</p>}
-   <div className="grid gap-3">{vistas.map((c,i)=><article key={c.id||"local"} className="grid gap-4 rounded-[2px] border border-[#27272a] bg-[#121214] p-4 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
-     <img src={asset(CAPAS[i%CAPAS.length])} alt="" className="h-[150px] sm:h-[108px] w-full object-cover object-[center_25%] border border-[#27272a] brightness-75 contrast-[1.08]"/>
+   <div className="grid gap-3">{vistas.map(c=><article key={c.id||"local"} className="grid gap-4 rounded-[2px] border border-[#27272a] bg-[#121214] p-4 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
+     <Capa key={capaDe(c)} src={capaDe(c)} nome={c.nome} className="h-[150px] sm:h-[108px] w-full"/>
      <div className="min-w-0"><h2 className={"!block !text-3xl !font-bold leading-none break-words "+TITULO}>{c.nome||"Campanha"}</h2>
       <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-[#9b968e]">
        {c.id&&<span className="inline-flex items-stretch border border-[#27272a] rounded-[2px]"><span className="px-2 py-1 text-xs tracking-[0.18em] tabular-nums text-[#f2efe9]">{c.id}</span><button aria-label={"Copiar código "+c.id} className="border-l border-[#27272a] px-2 text-xs text-[#f2efe9] hover:bg-[#27272a]" onClick={()=>copiar(c.id)}>Copiar</button></span>}<span>{c.papel}</span>
        <span className="tabular-nums">{c.n==null?"jogadores não visíveis":n1(c.n,"jogador","jogadores")}</span>
        {c.criada&&<span className="tabular-nums">Criada em {new Date(c.criada).toLocaleDateString("pt-BR")}</span>}
        {c.id&&c.id===st.camp&&<span className="text-[#f2efe9] border-l-[3px] border-[#b91c1c] pl-2">Sincronizando</span>}</div></div>
-     <button className={"h-[34px] justify-self-start !px-3 !text-[13px] "+BOTAO} onClick={()=>abrirMesa(c)}>{c.papel==="Jogador"?"Abrir minha ficha":"Acessar mesa"}</button>
+     <div className="flex flex-wrap gap-2 justify-self-start">{souMestre(c)&&<button className={"h-[34px] !px-3 !text-[13px] "+BOTAO} onClick={()=>setCapaDeId(c.id)}>Alterar capa</button>}
+      <button className={"h-[34px] !px-3 !text-[13px] "+BOTAO} onClick={()=>abrirMesa(c)}>{c.papel==="Jogador"?"Abrir minha ficha":"Acessar mesa"}</button></div>
     </article>)}</div>
    {!vistas.length&&<p className="py-8 text-sm text-[#9b968e]">Nenhuma campanha encontrada.</p>}
    {camps.filter(c=>c.papel==="Mestre").length>1&&<p className="mt-4 text-xs text-[#9b968e]">Biblioteca e combate são os mesmos em todas as campanhas. Acessar uma delas define de qual sala as fichas chegam.</p>}

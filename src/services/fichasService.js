@@ -1,4 +1,4 @@
-import {collection,doc,getDoc,getDocs,setDoc,deleteDoc,runTransaction,deleteField} from 'firebase/firestore';
+import {collection,doc,getDoc,getDocs,setDoc,deleteDoc,runTransaction,deleteField,updateDoc} from 'firebase/firestore';
 import {db} from '../lib/firebase.js';
 import {novoId} from '../utils/id.js';
 import {normalizarFicha,empacotar,criarDebounce} from '../utils/fichaNuvem.js';
@@ -96,5 +96,14 @@ export async function atualizarFichaPeloMestre(codigo,jogadorUid,fichaAtualizada
 export async function campanhaExiste(codigo){
  const d=await getDoc(doc(db,"campanhas",codigo));
  return d.exists()?{nome:d.data().nome||codigo}:null;
+}
+// Capa da campanha: usa "foto" se for o campo que o documento já tem; senão, "capa".
+export const capaDe=c=>(c&&(c.capa||c.foto))||"";
+// updateDoc só mexe no campo da capa: "mestre" e o resto do documento ficam como estão.
+// Devolve o que mudou, para atualizar a tela sem recarregar.
+export async function salvarCapaCampanha(camp,valor){
+ const campo="foto" in camp&&!("capa" in camp)?"foto":"capa";
+ await updateDoc(doc(db,"campanhas",camp.id),valor?{[campo]:valor}:{capa:deleteField(),foto:deleteField()});
+ return valor?{[campo]:valor}:{capa:"",foto:""};
 }
 export const sairDaCampanha=(uid,codigo)=>deleteDoc(doc(db,"campanhas",codigo,"jogadores",uid));
