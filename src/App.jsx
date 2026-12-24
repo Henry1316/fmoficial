@@ -27,6 +27,7 @@ import Inicio from './components/Inicio.jsx';
 import Personagens from './components/Personagens.jsx';
 import Referencias from './components/Referencias.jsx';
 import AjudaModal from './components/AjudaModal.jsx';
+import LegalModal from './components/LegalModal.jsx';
 
 const WZ0={passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1};
 
@@ -43,6 +44,7 @@ export default function App(){
  useEffect(()=>{window.scrollTo(0,0)},[tela]);
  const [conta,setConta]=useState(false),{user,disponivel,entrarGoogle,sair}=useAuth(),nuvem=useNuvem(f,setF,user);
  const [busca,setBusca]=useState("");
+ const [legal,setLegal]=useState(null);
  const [sub,setSub]=useState("base");
  const [fe,setFe]=useState({});
  const [fm,setFm]=useState({});
@@ -154,7 +156,16 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
   {PainelConta}
   <main className="pt-[60px] pb-16 sm:pb-0">{conteudo}</main>
-  <AjudaModal oculto={menu||conta||!!res||!!lv}/>
+  <footer className="border-t border-[#27272a] bg-[#0b0b0c] px-4 pt-4 pb-24 sm:px-20 sm:pb-4 font-['IBM_Plex_Sans',sans-serif] text-xs text-[#9b968e]">
+   <div className="mx-auto flex max-w-5xl flex-col items-center gap-1 text-center sm:flex-row sm:justify-between">
+    <p>F&amp;M: Feiticeiros · Projeto de fã sem fins lucrativos</p>
+    <div className="flex flex-wrap justify-center gap-x-4">
+     {[["privacidade","Política de Privacidade"],["termos","Termos de Uso"]].map(([k,t])=><button key={k} type="button" onClick={()=>setLegal(k)} className="min-h-[44px] underline underline-offset-4 hover:text-[#f2efe9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b91c1c]">{t}</button>)}
+    </div>
+   </div>
+  </footer>
+  <LegalModal aberto={!!legal} abaInicial={legal||"privacidade"} onFechar={()=>setLegal(null)}/>
+  <AjudaModal oculto={menu||conta||!!res||!!lv||!!legal}/>
  </>;
  if(tela==="inicio")return moldura(<Inicio usuario={user} onEntrar={entrar} onContinuar={()=>setTela("personagens")} onNavegar={setTela}/>);
  if(tela==="personagens")return moldura(<Personagens usuario={user} nuvem={nuvem} ativa={ativa} onAcessar={abrirFicha} onNovo={novoPersonagem} onConta={()=>setConta(true)}/>);
