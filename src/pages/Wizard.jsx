@@ -1,8 +1,28 @@
 import React from 'react';
 import {ATTRS,ORI_RULE,VIDA,PEN,INIT,TEC,ORIGENS,CLAS,ESPS,ESPI} from '../data/regras.js';
 import {CP,num,mod,sg} from '../utils/calc.js';
-import {Emblema,lerImagem,GaleriaRetrato} from '../components/Visual.jsx';
+import {Emblema,lerImagem,GaleriaRetrato,pImg} from '../components/Visual.jsx';
 import {CORPO,TITULO} from '../components/estilo.js';
+
+// Arte de cada card: troque só a chave (nomes em PERS, Visual.jsx). Só visual, não afeta regras.
+const IMG_ORIGEM={"inato":"nobara","herdado":"megumi","derivado":"yuji","restringido":"maki","feto amaldicoado hibrido":"choso","sem tecnica":"kusakabe","corpo amaldicoado mutante":"panda"};
+const IMG_ESP={"lutador":"yuji","especialista em combate":"naoya","especialista em tecnica":"gojo","controlador":"geto","suporte":"inumaki","restringido":"maki"};
+const semAcento=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+
+// Faixa à direita do card: em repouso mostra o traço da pasta tinta; com mouse/foco ou selecionado, a imagem original.
+// Sem arquivo tinta, usa a original em cinza; sem nenhuma das duas, a faixa some.
+const Arte=({k,ativo,off})=>{
+ const [semTinta,setSemTinta]=React.useState(false),[tent,setTent]=React.useState(0);
+ const ext=["jpg","png","webp","jpeg"][tent],temOrig=!!k&&!!ext;
+ if(!k||(!temOrig&&semTinta))return null;
+ const img="absolute inset-0 w-full h-full object-cover object-top transition ";
+ const orig=semTinta
+  ?(off?"grayscale opacity-20":ativo?"":"grayscale opacity-70 group-hover:opacity-100 group-hover:grayscale-0")
+  :(off?"opacity-0":ativo?"opacity-100":"opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100");
+ return <span aria-hidden="true" className="relative block w-24 shrink-0 self-stretch min-h-[7rem] border-l border-[#27272a] bg-[#0b0b0c] overflow-hidden">
+  {!semTinta&&<img src={"assets/personagens/tinta/"+k+".webp"} alt="" loading="lazy" onError={()=>setSemTinta(true)} className={img+(off?"opacity-20":ativo?"opacity-0":"opacity-80 group-hover:opacity-0 group-focus-visible:opacity-0")}/>}
+  {temOrig&&<img src={pImg(k).replace(/jpg$/,ext)} alt="" loading="lazy" onError={()=>setTent(tent+1)} className={img+"bg-[#f2efe9] "+orig}/>}
+ </span>};
 
 // Vale só enquanto o assistente está aberto; também ajusta a galeria de retratos e os emblemas compartilhados.
 const TEMA=`body{background:#0b0b0c}
@@ -61,7 +81,7 @@ export default function renderWizard(ctx,...args){
    </section>}
    {w.passo===1&&<section className={CARD+" space-y-4 p-4"}>
     <h2 className={H2}>Escolha sua origem</h2>
-    <div className="grid sm:grid-cols-2 gap-2">{Object.keys(ORIGENS).map(k=><button key={k} onClick={()=>setW({origem:k,cla:"",b21:{},bf:{},esp:k==="Restringido"?"Restringido":(w.esp==="Restringido"?"":w.esp)})} className={"text-left rounded-[2px] p-3 border min-h-[44px] transition-colors "+(w.origem===k?OPC_ON:OPC_OFF)}><b>{k}</b><div className="text-xs text-[#9b968e] mt-1">Atributos: {ORIGENS[k][0]}</div></button>)}</div>
+    <div className="grid sm:grid-cols-2 gap-2">{Object.keys(ORIGENS).map(k=><button key={k} onClick={()=>setW({origem:k,cla:"",b21:{},bf:{},esp:k==="Restringido"?"Restringido":(w.esp==="Restringido"?"":w.esp)})} aria-pressed={w.origem===k} className={"group min-w-0 flex items-stretch overflow-hidden text-left rounded-[2px] border transition-colors "+(w.origem===k?OPC_ON:OPC_OFF)}><span className="flex-1 min-w-0 p-3"><b className={"block text-xl leading-tight break-words "+TITULO}>{k}</b><span className="block text-xs text-[#9b968e] mt-1">Atributos: {ORIGENS[k][0]}</span></span><Arte k={IMG_ORIGEM[semAcento(k)]} ativo={w.origem===k}/></button>)}</div>
     {w.origem&&<p className="text-sm text-[#f2efe9]">{ORIGENS[w.origem][1]}</p>}
     {w.origem==="Herdado"&&<div className="flex flex-wrap gap-2">{Object.keys(CLAS).map(c=><button key={c} onClick={()=>setW({cla:c,b21:{},bf:{}})} className={"min-h-[44px] px-3 rounded-[2px] text-sm flex items-center gap-2 border transition-colors "+(w.cla===c?OPC_ON:OPC_OFF)}><Emblema k={c} s={18}/>{c}</button>)}{CLAS[w.cla]&&<p className="w-full text-sm text-[#f2efe9]">{CLAS[w.cla][1]}</p>}</div>}
     {regra&&regra.t==="21"&&<div className="grid sm:grid-cols-2 gap-3 text-sm">
@@ -73,7 +93,7 @@ export default function renderWizard(ctx,...args){
    </section>}
    {w.passo===2&&<section className={CARD+" space-y-4 p-4"}>
     <h2 className={H2}>Escolha sua especialização</h2>
-    <div className="grid sm:grid-cols-2 gap-2">{Object.keys(ESPS).map(e=>{const ok=espOk(e);return <button key={e} disabled={!ok} onClick={()=>setW({esp:e})} className={"min-w-0 text-left rounded-[2px] p-3 border disabled:opacity-40 transition-colors "+(w.esp===e?OPC_ON:OPC_OFF)}><div className="relative flex items-center gap-2"><span className={w.esp===e?"text-[#f2efe9]":"text-[#9b968e]"}><Emblema k={e} s={30}/></span><b>{e}</b></div><div className="relative text-xs text-[#9b968e] mt-1 tabular-nums">PV inicial {VIDA[e][0]} · {e==="Restringido"?"Estamina 4/nível":PEN[e]+" PE/nível"}</div><div className="relative text-xs text-[#9b968e] mt-1">{ESPI[e]}{!ok?" (indisponível para a sua origem)":""}</div></button>})}</div>
+    <div className="grid sm:grid-cols-2 gap-2">{Object.keys(ESPS).map(e=>{const ok=espOk(e),on=w.esp===e&&ok;return <button key={e} disabled={!ok} aria-pressed={on} onClick={()=>setW({esp:e})} className={"group min-w-0 flex items-stretch overflow-hidden text-left rounded-[2px] border transition-colors disabled:cursor-not-allowed "+(on?OPC_ON:ok?OPC_OFF:"border-[#27272a] border-l-[3px] bg-[#0b0b0c]")}><span className={"flex-1 min-w-0 p-3 "+(ok?"":"opacity-60")}><span className="flex items-center gap-2"><span className={"shrink-0 "+(on?"text-[#f2efe9]":"text-[#9b968e]")}><Emblema k={e} s={24}/></span><b className={"min-w-0 text-lg leading-tight break-words "+TITULO}>{e}</b></span><span className="block text-xs text-[#9b968e] mt-2 tabular-nums">PV inicial {VIDA[e][0]} · {e==="Restringido"?"Estamina 4/nível":PEN[e]+" PE/nível"}</span><span className="block text-xs text-[#9b968e] mt-1">{ESPI[e]}{!ok?" (indisponível para a sua origem)":""}</span></span><Arte k={IMG_ESP[semAcento(e)]} ativo={on} off={!ok}/></button>})}</div>
     <label className="flex flex-col gap-1 text-sm text-[#f2efe9]">Atributo-chave (CD das habilidades e Feitiços)<select className="w-full min-h-[44px]" value={w.chave} onChange={e=>setW({chave:e.target.value})}>{ATTRS.map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label>
    </section>}
    {w.passo===3&&<section className={CARD+" space-y-4 p-4"}>
