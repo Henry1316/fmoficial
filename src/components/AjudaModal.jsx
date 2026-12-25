@@ -70,7 +70,7 @@ export default function AjudaModal({oculto=false}){
 
   return <>
     {!oculto&&<button ref={botao} type="button" onClick={()=>setAberto(true)} aria-label="Dúvidas e ajuda" aria-haspopup="dialog" aria-expanded={aberto} title="Dúvidas e ajuda"
-      className={'fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-40 w-10 h-10 flex items-center justify-center rounded-[2px] bg-[#121214] border border-[#27272a] text-[#f2efe9] font-display text-xl font-bold hover:bg-[#b91c1c] hover:border-[#b91c1c] transition-colors '+FOCO}>?</button>}
+      className={'fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-40 w-10 h-10 flex items-center justify-center rounded-[2px] bg-[#121214] border border-[#27272a] text-[#f2efe9] font-display text-xl font-bold hover:bg-[#b91c1c] hover:border-[#b91c1c] transition-colors '+FOCO}>?</button>}
 
     {aberto&&<div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/75 p-3 sm:p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setAberto(false)}}>
       <div ref={painel} role="dialog" aria-modal="true" aria-labelledby="ajuda-titulo" className="w-full max-w-lg max-h-[85dvh] flex flex-col rounded-[2px] bg-[#121214] border border-[#27272a] text-[#f2efe9] text-left">
