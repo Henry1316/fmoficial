@@ -6,6 +6,7 @@ import {PERS,Emblema,Decoracao,Heroi,lerImagem,GaleriaRetrato,Bar} from './compo
 import {ACC,ESPS,FEIT,CURA,DECO_TAB,INIT,ORIGENS,ATTRS,VIDA,PEN,CLAS,TRS,GRAUS,PERICIAS} from './data/regras.js';
 import {num,bt,mod,sg,classeDe} from './utils/calc.js';
 import {calcularBonus,APTS,ALVOS_BONUS,CATS_EXTRA} from './utils/bonus.js';
+import Nucleos,{ehMutante,integridade} from './components/Nucleos.jsx';
 import {novoId} from './utils/id.js';
 import {ContaPainel} from './components/ContaPainel.jsx';
 import {Mestre} from './pages/Mestre.jsx';
@@ -72,7 +73,7 @@ export default function App(){
  const podeAprenderEnergiaReversa=nivel>=8&&aptControle>=3&&feiticariaTreinada;
  const M=a=>mod(f.attrs[a]);
  const bonusGrau=g=>g===2?B+Math.floor(B/2):g===1?B:0;
-const almaMax=f.pv[1],almaAt=Math.min(almaMax,f.alma??almaMax),almaPct=almaMax?almaAt/almaMax:1,estadoAlma=almaAt<=0?"Destruída":almaPct>=.75?"Estável":almaPct>=.5?"Danificado":almaPct>=.25?"Instável":"Crítico",almaPen={"Estável":0,"Danificado":3,"Instável":6,"Crítico":8,"Destruída":8}[estadoAlma],almaCusto={"Estável":0,"Danificado":2,"Instável":3,"Crítico":5,"Destruída":5}[estadoAlma];
+ const almaMax=ehMutante(f)?integridade(f):f.pv[1],almaAt=Math.min(almaMax,f.alma??almaMax),almaPct=almaMax?almaAt/almaMax:1,estadoAlma=almaAt<=0?"Destruída":almaPct>=.75?"Estável":almaPct>=.5?"Danificado":almaPct>=.25?"Instável":"Crítico",almaPen={"Estável":0,"Danificado":3,"Instável":6,"Crítico":8,"Destruída":8}[estadoAlma],almaCusto={"Estável":0,"Danificado":2,"Instável":3,"Crítico":5,"Destruída":5}[estadoAlma];
 
  // Envia a rolagem ao feed da campanha. Sem conta ou campanha não faz nada, e uma falha nunca trava a rolagem local.
  function publicar(r){
@@ -155,7 +156,7 @@ const Notas=(...args)=>renderNotas({f,set,CARD,BTN,setBk,PRI,setF,bk},...args);
   <details className="mt-1"><summary className="cursor-pointer">Ver lista completa</summary><ul className="mt-1 max-h-40 overflow-y-auto">{faltam.bad.map(u=><li key={u} className="break-all">{u}</li>)}</ul></details></div>:null;
  const Avatar=(sz)=>f.retrato?<img src={f.retrato} alt="" style={{width:sz,height:sz,borderColor:"var(--acc)"}} className="selo rounded-full object-cover object-top bg-white shrink-0"/>:<span style={{width:sz,height:sz,color:"var(--acc)",borderColor:"var(--acc)"}} className="selo rounded-full bg-fm-sf flex items-center justify-center shrink-0"><Emblema k={f.esp} s={Math.round(sz*0.6)}/></span>;
  const LevelUp=(...args)=>renderLevelUp({lv,f,nivel,setF,setLv,BTN,B,PRI},...args);
- const NAVI={ficha:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6"/>',combate:'<path d="M5 4l14 14M19 4L5 18M3 6l3-3M21 6l-3-3M7 20l-3-3M17 20l3-3"/>',feiticos:'<circle cx="12" cy="12" r="2"/><path d="M12 7a5 5 0 1 1-5 5M12 2.5a9.5 9.5 0 1 1-9.5 9.5"/>',pessoa:'<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',notas:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>'},GRUPOS=[{id:"ficha",nome:"Ficha",tabs:[["ficha","Resumo"],["pericias","Perícias"]]},{id:"combate",nome:"Combate",tabs:[["combate","Ataques e Shikigamis"],["vida","Vida e Alma"]]},{id:"feiticos",nome:"Feitiços",tabs:[["feiticos","Feitiços"]]},{id:"pessoa",nome:"Personagem",tabs:[["hab","Habilidades"],["inv","Inventário"],["prog","Evolução"]]},{id:"notas",nome:"Notas",tabs:[["notas","Notas"]]}],
+ const NAVI={ficha:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6"/>',combate:'<path d="M5 4l14 14M19 4L5 18M3 6l3-3M21 6l-3-3M7 20l-3-3M17 20l3-3"/>',feiticos:'<circle cx="12" cy="12" r="2"/><path d="M12 7a5 5 0 1 1-5 5M12 2.5a9.5 9.5 0 1 1-9.5 9.5"/>',pessoa:'<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',notas:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>'},GRUPOS=[{id:"ficha",nome:"Ficha",tabs:[["ficha","Resumo"],["pericias","Perícias"]]},{id:"combate",nome:"Combate",tabs:[["combate","Ataques e Shikigamis"],["vida","Vida e Alma"]]},{id:"feiticos",nome:"Feitiços",tabs:[["feiticos","Feitiços"]]},{id:"pessoa",nome:"Personagem",tabs:[["hab","Habilidades"],["inv","Inventário"],["prog","Evolução"],...(ehMutante(f)?[["nuc","Núcleos"]]:[])]},{id:"notas",nome:"Notas",tabs:[["notas","Notas"]]}],
 grupoAtual=GRUPOS.find(g=>g.tabs.some(t=>t[0]===tab))||GRUPOS[0],irTab=k=>{setTab(k);try{window.scrollTo({top:0})}catch(e){}};
 const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,preparoMax,almaPen,almaCusto,estadoAlma,defesa,setLv},...args);
 
@@ -216,7 +217,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
    </nav>
   {grupoAtual.tabs.length>1&&<div className="flex gap-1 p-1 bg-fm-sf border border-fm-lin rounded-full">{grupoAtual.tabs.map(([k,n])=><button key={k} onClick={()=>irTab(k)} className={"flex-1 min-h-[44px] px-2 rounded-full text-xs sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(tab===k?"bg-fm-acc text-white font-semibold":"text-gray-300 hover:bg-fm-sf2")}>{n}</button>)}</div>}
   </div>
-  {tab==="combate"&&CombateRaiz()}{tab==="vida"&&Vitalidade("vida")}{tab==="prog"&&Vitalidade("prog")}{tab==="feiticos"&&Feiticos()}{tab==="inv"&&Inventario()}{tab==="hab"&&Habilidades()}{tab==="notas"&&Notas()}
+  {tab==="combate"&&CombateRaiz()}{tab==="vida"&&Vitalidade("vida")}{tab==="prog"&&Vitalidade("prog")}{tab==="feiticos"&&Feiticos()}{tab==="inv"&&Inventario()}{tab==="hab"&&Habilidades()}{tab==="notas"&&Notas()}{tab==="nuc"&&ehMutante(f)&&<Nucleos f={f} setF={setF} nivel={nivel}/>}
   {tab==="ficha"&&<>
   <section className="flex items-center gap-3 bg-fm-sf border border-fm-lin rounded-xl p-3">{Avatar(64)}<div className="text-sm space-y-1 min-w-0"><div className="flex flex-wrap gap-2"><label className="cursor-pointer px-3 py-1 rounded-lg bg-fm-sf2 hover:bg-fm-lin text-sm transition-colors">Enviar retrato<input type="file" accept="image/*" className="hidden" onChange={e=>lerImagem(e.target.files[0],d=>set("retrato",d))}/></label>{f.retrato&&<button className="px-3 py-1 rounded-lg bg-fm-sf2 hover:bg-fm-lin text-red-300 text-sm transition-colors" onClick={()=>set("retrato","")}>Remover</button>}</div><p className="text-xs text-gray-500">Envie uma imagem sua ou escolha um personagem abaixo. O retrato fica salvo só neste navegador. Sem retrato, aparece o emblema da especialização.</p><GaleriaRetrato atual={f.retrato} onPick={v=>set("retrato",v)}/></div></section>
   <section className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-fm-sf border border-fm-lin rounded-xl p-3">

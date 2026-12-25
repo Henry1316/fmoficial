@@ -39,6 +39,26 @@ export const ORIGENS={
 "Feto Amaldiçoado Híbrido":["+2 em um atributo e +1 em outro","Herança Maldita: cura de energia reversa pela metade. Físico Amaldiçoado: 1 Característica de Anatomia (outra a cada 5 níveis). Vigor Maldito: 1×/descanso longo, Ação Bônus para curar 5 + mod. CON (mais usos nos níveis 4, 8 e 12)."],
 "Sem Técnica":["4 pontos para distribuir (máx. 3 no mesmo atributo)","Sem técnica nem Feitiços e não pode ser Especialista em Técnica. Estudos Dedicados: treinado em 2 perícias. Empenho Implacável: bônus a cada nível marcante (talento/aptidão no 1º e 10º, bônus em perícias nos níveis 3, 13 e 17, habilidades de especialização extras). No 4º nível recebe o Novo Estilo da Sombra e o Domínio Simples."],
 "Corpo Amaldiçoado Mutante":["2 pontos para distribuir","Forma de Vida Sintética: imune a dano venenoso e à condição envenenado, mas não recebe efeitos de refeições nem de itens de Medicina. Mutação Abrupta: gera a própria energia amaldiçoada e divide a alma em núcleos diferentes."]};
+// Características de Anatomia do Feto Amaldiçoado Híbrido (Livro v2.5.2, p.34-36). Efeitos resumidos.
+// As chaves são gravadas em f.anat e lidas por utils/bonus.js: não renomear.
+export const ANATOMIA={
+"Alma Maldita":"Dano na alma é reduzido à metade antes do teste de Integridade (anulado no nível 15). 2×/dia; 3, 4 e 5 nos níveis 6, 12 e 18.",
+"Anatomia Incompreensível":"25% de chance (1 em 1d4) de ignorar o dano adicional de crítico ou ataque furtivo; 50% no nível 15.",
+"Arma Natural":"Ataque natural de 1d8 (Cortante, Perfurante ou Impacto), Fineza e Enérgica, que conta como desarmado. Se o desarmado já for maior, ele sobe 1 nível.",
+"Articulações Extensas":"Alcance dos ataques corpo a corpo +1,5 m.",
+"Braços Extras":"Par extra de braços e mãos. +2 em Prestidigitação (e em Atletismo com duas mãos livres).",
+"Capacidade de Voo":"Ação livre, 1 PE: o Deslocamento de caminhada vira voo por uma rodada.",
+"Carapaça Mutante":"RD contra dano físico igual ao bônus de treinamento; no nível 10, resistência a um tipo de dano físico.",
+"Corpo Especializado":"+1d4 em uma perícia à sua escolha.",
+"Desenvolvimento Exagerado":"Categoria de tamanho +1 e +1 PV por nível.",
+"Devorador de Energia":"Ao passar em um TR contra um Feitiço, ganha 1 PE temporário (cumulativo).",
+"Instinto Sanguinário":"Soma o bônus de treinamento na Iniciativa e, em combate, na Atenção.",
+"Olhos Sombrios":"Visão no escuro, treinado em Percepção com +2; no nível 12, ignora escuridão leve e total.",
+"Pernas Extras":"Deslocamento +4,5 m e ignora terreno difícil no solo.",
+"Presença Nefasta":"Hostis que o veem pela primeira vez fazem TR de Vontade: falha, amedrontado; sucesso, abalado (1 rodada).",
+"Sangue Tóxico":"Quem lhe causar dano corpo a corpo perde vida igual ao seu mod. de Constituição."};
+// 1 no nível 1 e outra a cada 5 níveis (5, 10, 15 e 20).
+export const anatSlots=n=>1+Math.floor(n/5);
 export const CLAS={
 "Clã Gojo":["+2 em INT ou SAB e +1 no outro","Treinado em 2 perícias entre Feitiçaria, Percepção e Intuição (ou especialista em uma). Potencial Lendário: +1 PE em todo nível par e 1 Feitiço extra no 1º nível e nos níveis 5, 10, 15 e 20. Herda Seis Olhos e Ilimitado."],
 "Clã Inumaki":["+2 em INT ou PRE e +1 no outro","Treinado em 2 perícias entre Feitiçaria, Percepção e Intuição (ou especialista em uma). Olhos de Cobra e Presas: usos = bônus de treinamento por descanso longo, dá comando de Ação Bônus a um aliado, que o faz como reação. Herda Fala Amaldiçoada."],

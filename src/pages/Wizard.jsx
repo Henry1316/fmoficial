@@ -1,5 +1,5 @@
 import React from 'react';
-import {ACC,ATTRS,ORI_RULE,VIDA,PEN,INIT,TEC,ORIGENS,CLAS,ESPS,ESPI} from '../data/regras.js';
+import {ACC,ATTRS,ORI_RULE,VIDA,PEN,INIT,TEC,ORIGENS,CLAS,ESPS,ESPI,ANATOMIA,anatSlots} from '../data/regras.js';
 import {CP,num,mod,sg} from '../utils/calc.js';
 import {Emblema,lerImagem,GaleriaRetrato,pImg} from '../components/Visual.jsx';
 import {CORPO,TITULO} from '../components/estilo.js';
@@ -51,13 +51,20 @@ export default function renderWizard(ctx,...args){
    else{let u=0;ATT.forEach(a=>{const v=w.bf[a]||0;bonus[a]+=v;u+=v});resta=regra.pts-u;bonOk=resta===0}}
   const fin={};ATT.forEach(a=>fin[a]=(base[a]??10)+bonus[a]);
   const espOk=(e)=>w.origem==="Restringido"?e==="Restringido":e!=="Restringido"&&!(w.origem==="Sem Técnica"&&e==="Especialista em Técnica");
-  const valido=[baseOk,!!w.origem&&bonOk,!!w.esp&&espOk(w.esp),true][w.passo];
+  const hib=w.origem==="Feto Amaldiçoado Híbrido",slots=anatSlots(Math.max(1,Math.min(20,num(w.nivel)||1))),anat=(w.anat||[]).slice(0,slots),anatOk=!hib||anat.length===slots;
+  const escolherAnat=k=>setW({anat:anat.includes(k)?anat.filter(x=>x!==k):slots===1?[k]:[...anat,k].slice(0,slots)});
+  const valido=[baseOk,!!w.origem&&bonOk&&anatOk,!!w.esp&&espOk(w.esp),true][w.passo];
   const rolar4d6=()=>{const pool=[];for(let i=0;i<6;i++){const d=[0,0,0,0].map(()=>1+Math.floor(Math.random()*6)).sort((a,b)=>a-b);pool.push(d[1]+d[2]+d[3])}setW({pool,asg:{}})};
   const criar=()=>{const n=Math.max(1,Math.min(20,num(w.nivel)||1)),c=mod(fin.CON),[v1,,fx]=VIDA[w.esp],m=mod(fin[w.chave]),pv=v1+c+(n-1)*(fx+c),pe=w.esp==="Restringido"?0:PEN[w.esp]*n+(["Especialista em Técnica","Controlador","Suporte"].includes(w.esp)?m:0),es=w.esp==="Restringido"?4*n:0;
-   const pp=w.esp==="Especialista em Combate"?Math.max(0,n+mod(fin.SAB)):0;setF({...INIT,nome:w.nome,nivel:n,origem:w.origem,cla:w.origem==="Herdado"?w.cla:"",esp:w.esp,chave:w.chave,tecnica:w.origem==="Herdado"?(TEC[w.cla]||""):"",attrs:fin,pv:[pv,pv],pe:[pe,pe],est:[es,es],pp:[pp,pp],per:[0,0],retrato:w.retrato||"",pronto:true});setTab("ficha")};
+   const pp=w.esp==="Especialista em Combate"?Math.max(0,n+mod(fin.SAB)):0;setF({...INIT,nome:w.nome,nivel:n,origem:w.origem,cla:w.origem==="Herdado"?w.cla:"",esp:w.esp,chave:w.chave,tecnica:w.origem==="Herdado"?(TEC[w.cla]||""):"",attrs:fin,pv:[pv,pv],pe:[pe,pe],est:[es,es],pp:[pp,pp],per:[0,0],retrato:w.retrato||"",anat:hib?anat:[],pronto:true});setTab("ficha")};
   const PASSOS=["Atributos","Origem","Especialização","Identidade"];
   const Sel=(val,fn,opts)=><select className="w-full" value={val||""} onChange={e=>fn(e.target.value)}><option value="">—</option>{opts.map(a=><option key={a}>{a}</option>)}</select>;
   const OPC_ON="border-[color:var(--acc)] border-l-[3px] bg-[#121214]",OPC_OFF="border-[#27272a] border-l-[3px] bg-[#121214] hover:border-[#9b968e]";
+  const SelAnat=()=><fieldset className="space-y-2 min-w-0">
+   <legend className={"text-xl font-bold mb-1 "+TITULO}>Características de Anatomia</legend>
+   <p className="text-xs text-[#9b968e]" aria-live="polite">Escolha {slots} (1 no nível 1 e outra nos níveis 5, 10, 15 e 20). Selecionadas: <b className="tabular-nums text-[#f2efe9]">{anat.length}/{slots}</b></p>
+   <div className="grid sm:grid-cols-2 gap-2">{Object.entries(ANATOMIA).map(([k,d])=>{const on=anat.includes(k);return <button type="button" key={k} aria-pressed={on} disabled={!on&&slots>1&&anat.length>=slots} onClick={()=>escolherAnat(k)} className={"min-w-0 p-3 text-left border rounded-[2px] transition-colors disabled:opacity-40 "+(on?OPC_ON:OPC_OFF)}><b className="block text-sm break-words">{k}</b><span className="block text-xs text-[#9b968e] mt-1">{d}</span></button>})}</div>
+  </fieldset>;
   return <div style={espOk(w.esp)?coresDe(w.esp):undefined} className={"wz min-h-screen overflow-x-clip bg-[#0b0b0c] "+CORPO}><style>{TEMA}</style>{Aviso()}<div className="max-w-2xl mx-auto p-4 space-y-4 pb-28">
    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
     <button onClick={()=>setMestre(true)} className={BTN+" w-full min-h-[44px] font-semibold"}>Mestres, cliquem aqui</button>
@@ -83,7 +90,7 @@ export default function renderWizard(ctx,...args){
    </section>}
    {w.passo===1&&<section className={CARD+" space-y-4 p-4"}>
     <h2 className={H2}>Escolha sua origem</h2>
-    <div className="grid sm:grid-cols-2 gap-2">{Object.keys(ORIGENS).map(k=><button key={k} onClick={()=>setW({origem:k,cla:"",b21:{},bf:{},esp:k==="Restringido"?"Restringido":(w.esp==="Restringido"?"":w.esp)})} aria-pressed={w.origem===k} className={"group min-w-0 flex items-stretch overflow-hidden text-left rounded-[2px] border transition-colors "+(w.origem===k?OPC_ON:OPC_OFF)}><span className="flex-1 min-w-0 p-3"><b className={"block text-xl leading-tight break-words "+TITULO}>{k}</b><span className="block text-xs text-[#9b968e] mt-1">Atributos: {ORIGENS[k][0]}</span></span><Arte k={IMG_ORIGEM[semAcento(k)]} ativo={w.origem===k}/></button>)}</div>
+    <div className="grid sm:grid-cols-2 gap-2">{Object.keys(ORIGENS).map(k=><button key={k} onClick={()=>setW({origem:k,cla:"",b21:{},bf:{},anat:[],esp:k==="Restringido"?"Restringido":(w.esp==="Restringido"?"":w.esp)})} aria-pressed={w.origem===k} className={"group min-w-0 flex items-stretch overflow-hidden text-left rounded-[2px] border transition-colors "+(w.origem===k?OPC_ON:OPC_OFF)}><span className="flex-1 min-w-0 p-3"><b className={"block text-xl leading-tight break-words "+TITULO}>{k}</b><span className="block text-xs text-[#9b968e] mt-1">Atributos: {ORIGENS[k][0]}</span></span><Arte k={IMG_ORIGEM[semAcento(k)]} ativo={w.origem===k}/></button>)}</div>
     {w.origem&&<p className="text-sm text-[#f2efe9]">{ORIGENS[w.origem][1]}</p>}
     {w.origem==="Herdado"&&<div className="flex flex-wrap gap-2">{Object.keys(CLAS).map(c=><button key={c} onClick={()=>setW({cla:c,b21:{},bf:{}})} className={"min-h-[44px] px-3 rounded-[2px] text-sm flex items-center gap-2 border transition-colors "+(w.cla===c?OPC_ON:OPC_OFF)}><Emblema k={c} s={18}/>{c}</button>)}{CLAS[w.cla]&&<p className="w-full text-sm text-[#f2efe9]">{CLAS[w.cla][1]}</p>}</div>}
     {regra&&regra.t==="21"&&<div className="grid sm:grid-cols-2 gap-3 text-sm">
@@ -92,6 +99,7 @@ export default function renderWizard(ctx,...args){
      {w.b21.a&&w.b21.a===w.b21.b&&<span className="text-[#ef4444] text-xs sm:col-span-2">Escolha atributos diferentes.</span>}</div>}
     {regra&&regra.t==="free"&&<div className="space-y-2"><div className="text-sm">{regra.fixed&&"Bônus fixo: +1 em FOR, DES e CON. "}Pontos para distribuir: <b className={"tabular-nums "+(resta<0?"text-[#ef4444]":"text-[#f2efe9]")}>{resta}</b> (máx. {regra.max} por atributo{regra.ok?"; apenas FOR, DES e CON":""})</div>
      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{ATT.filter(a=>!regra.ok||regra.ok.includes(a)).map(a=><span key={a} className="flex items-center justify-between gap-1 bg-[#0b0b0c] border border-[#27272a] rounded-[2px] px-3 py-2"><b className="text-sm">{a}</b><span className="flex items-center gap-1"><button aria-label={"Diminuir "+a} className={"w-9 h-9 "+STEP} onClick={()=>setW({bf:{...w.bf,[a]:Math.max(0,(w.bf[a]||0)-1)}})}>−</button><b className="w-6 text-center tabular-nums">{w.bf[a]||0}</b><button aria-label={"Aumentar "+a} disabled={resta<=0||(w.bf[a]||0)>=regra.max} className={"w-9 h-9 disabled:opacity-40 "+STEP} onClick={()=>setW({bf:{...w.bf,[a]:(w.bf[a]||0)+1}})}>+</button></span></span>)}</div></div>}
+    {hib&&SelAnat()}
    </section>}
    {w.passo===2&&<section className={CARD+" space-y-4 p-4"}>
     <h2 className={H2}>Escolha sua especialização</h2>
@@ -104,12 +112,14 @@ export default function renderWizard(ctx,...args){
     <div className="flex items-center gap-3"><span style={{width:64,height:64}} className="rounded-[2px] border border-[#27272a] text-[#f2efe9] flex items-center justify-center overflow-hidden shrink-0">{w.retrato?<img src={w.retrato} alt="" className="w-full h-full object-cover object-top bg-white"/>:<Emblema k={w.esp} s={32}/>}</span><div className="min-w-0 space-y-2"><label className="inline-flex items-center min-h-[44px] cursor-pointer px-4 rounded-[2px] border border-[#27272a] bg-[#121214] hover:border-[#f2efe9] text-sm transition-colors">Enviar retrato (opcional)<input type="file" accept="image/*" className="hidden" onChange={e=>lerImagem(e.target.files[0],d=>setW({retrato:d}))}/></label><GaleriaRetrato atual={w.retrato} onPick={v=>setW({retrato:v})}/></div></div>
     <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">{ATTRS.map(([k])=><div key={k} className="bg-[#0b0b0c] border border-[#27272a] rounded-[2px] p-2"><div className="text-xs text-[#9b968e]">{k}</div><div className="text-xl font-bold tabular-nums">{fin[k]}</div><div className="text-xs text-[#9b968e] tabular-nums">{sg(mod(fin[k]))}</div></div>)}</div>
     <p className="text-sm text-[#f2efe9]">{w.origem}{w.cla?" ("+w.cla+")":""} · {w.esp} · atributo-chave {w.chave}. PV, PE e Estamina serão calculados automaticamente e podem ser editados depois.</p>
+    {hib&&(slots>1||!anatOk)&&SelAnat()}
+    {hib&&anat.length>0&&<p className="text-sm text-[#f2efe9]">Anatomia: {anat.join(", ")}.</p>}
    </section>}
    <p className="text-center"><button className="text-xs text-[#9b968e] underline min-h-[44px]" onClick={()=>set("pronto",true)}>Já tenho ficha pronta: pular criação</button></p>
   </div>
   <div className="fixed bottom-0 inset-x-0 z-40 bg-[#0b0b0c] border-t border-[#27272a] pb-[env(safe-area-inset-bottom,0px)]"><div className="max-w-2xl mx-auto px-4 py-3 grid grid-cols-[1fr_2fr] sm:flex sm:justify-between gap-2">
    <button className={BTN+" min-h-[44px] sm:min-w-[8rem] font-semibold disabled:opacity-40"} disabled={w.passo===0} onClick={()=>setW({passo:w.passo-1})}>Voltar</button>
-   {w.passo<3?<button className={PRI+" min-h-[44px] sm:min-w-[14rem] font-semibold"} disabled={!valido} onClick={()=>setW({passo:w.passo+1})}>Avançar</button>:<button className={PRI+" min-h-[44px] sm:min-w-[14rem] font-semibold"} onClick={criar}>Criar personagem</button>}
+   {w.passo<3?<button className={PRI+" min-h-[44px] sm:min-w-[14rem] font-semibold"} disabled={!valido} onClick={()=>setW({passo:w.passo+1})}>Avançar</button>:<button className={PRI+" min-h-[44px] sm:min-w-[14rem] font-semibold"} disabled={!anatOk} onClick={criar}>Criar personagem</button>}
   </div></div></div>};
  return Wizard(...args);
 }
