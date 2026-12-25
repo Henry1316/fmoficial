@@ -102,7 +102,7 @@
  {
   "n": "Cego",
   "g": "Forte",
-  "d": "O personagem fica Surpreso e Lento, falha em qualquer teste envolvendo a visão e sofre -5 em Percepção. Todos os alvos de seus ataques recebem"
+  "d": "O personagem fica Surpreso e Lento, falha em qualquer teste envolvendo a visão e sofre -5 em Percepção. Todos os alvos de seus ataques recebem Camuflagem Total (50% de chance de desviar do ataque automaticamente). Você é considerado cego enquanto estiver em uma área de Escuridão Total, a menos que algo lhe permita ver no escuro."
  },
  {
   "n": "Desorientado",

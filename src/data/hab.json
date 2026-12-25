@@ -3,7 +3,7 @@
   {
    "l": 1,
    "n": "CORPO TREINADO",
-   "d": "Sendo um lutador, você recebe as seguintes capacidades: •  Você sabe desferir golpes rápidos com o seu corpo. Quando realizar um ataque desarmado ou com uma arma marcial, você pode realizar um ataque desarmado como uma ação bônus. • Você treinou e se dedicou a fazer com que seu corpo fosse uma arma por si só. O dano dos seus ataques desarmados se torna 1d8. Nos níveis 5, 9, 13 e 17 seu dano desarmado aumenta para 1d10, 1d12, e 2d12, respectivamente. • 49 Versatilidade e adaptabilidade são importantes. Você pode escolher usar tanto Força quanto Destreza nos seus ataques desarmados e ataques com armas marciais. 2d8",
+   "d": "Sendo um lutador, você recebe as seguintes capacidades: • Você sabe desferir golpes rápidos com o seu corpo. Quando realizar um ataque desarmado ou com uma arma marcial, você pode realizar um ataque desarmado como uma ação bônus. • Você treinou e se dedicou a fazer com que seu corpo fosse uma arma por si só. O dano dos seus ataques desarmados se torna 1d8. Nos níveis 5, 9, 13 e 17 seu dano desarmado aumenta para 1d10, 1d12, 2d8 e 2d12, respectivamente. • Versatilidade e adaptabilidade são importantes. Você pode escolher usar tanto Força quanto Destreza nos seus ataques desarmados e ataques com armas marciais.",
    "b": 1,
    "execucao": "Passiva",
    "custo": "",
@@ -14,7 +14,7 @@
   {
    "l": 1,
    "n": "EMPOLGAÇÃO",
-   "d": "Para isso, você precisa continuar acertando golpes: você começa um combate com Nível de Empolgação 1 e, caso acerte pelo menos um ataque ou manobra (agarrar, empurrar etc.) durante seu turno, no começo do seu próximo turno você sobe um nível de empolgação, até um máximo de 5 níveis. NÍVEL DE EMPOLGAÇÃO DADO DE EMPOLGAÇÃO Nível 2 1d4 Nível 3 1d6 Nível 4 2d4 Nível 5 2d6 A empolgação te permite realizar certas manobras especiais, as quais normalmente são fortalecidas por um bônus, que é o Dado de Empolgação, cujo valor varia com o nível, seguindo a tabela acima. Cada manobra pode ser realizada apenas uma vez por rodada. Caso passe uma rodada sem acertar um ataque, você desce um nível de empolgação. Você aprende duas das manobras abaixo, aprendendo outras no nível 6, 12 e 18. •  Ajuste. Às vezes um bom golpe só precisa de um ajuste. Uma vez por rodada, ao realizar um ataque, você pode adicionar seu dado de empolgação na rolagem de acerto e no dano. Você pode escolher adicionar o bônus antes ou depois de saber o resultado da rolagem de acerto. • Comando. Sua empolgação pode acabar contagiando seus aliados. Ao realizar um ataque, você comanda um aliado dentro de 1,5 metros a realizar um ataque corpoa-corpo o acompanhando no mesmo alvo, como uma reação dele. Você ou aliado deve pagar 1 ponto de energia amaldiçoada para realizar o ataque. Caso use essa habilidade, você não pode utilizar ataque extra. • Desarme. Uma boa luta não deve ser contida pelo porte de uma arma. Ao acertar uma criatura com um ataque você aproveita para tentar a desarmar. Você adiciona seu dado de empolgação ao dano desse ataque e o alvo deve fazer uma jogada de ataque corpo a corpo contra o resultado do seu ataque. Em uma falha ele larga um item à sua escolha que esteja manejando. • Esquiva. Com o sangue fervendo, é mais fácil se esquivar de ataques. Ao ser acertado por um ataque cor",
+   "d": "Para isso, você precisa continuar acertando golpes: você começa um combate com Nível de Empolgação 1 e, caso acerte pelo menos um ataque ou manobra (agarrar, empurrar etc.) durante seu turno, no começo do seu próximo turno você sobe um nível de empolgação, até um máximo de 5 níveis. NÍVEL DE EMPOLGAÇÃO DADO DE EMPOLGAÇÃO Nível 2 1d4 Nível 3 1d6 Nível 4 2d4 Nível 5 2d6 A empolgação te permite realizar certas manobras especiais, as quais normalmente são fortalecidas por um bônus, que é o Dado de Empolgação, cujo valor varia com o nível, seguindo a tabela acima. Cada manobra pode ser realizada apenas uma vez por rodada. Caso passe uma rodada sem acertar um ataque, você desce um nível de empolgação. Você aprende duas das manobras abaixo, aprendendo outras no nível 6, 12 e 18. •  Ajuste. Às vezes um bom golpe só precisa de um ajuste. Uma vez por rodada, ao realizar um ataque, você pode adicionar seu dado de empolgação na rolagem de acerto e no dano. Você pode escolher adicionar o bônus antes ou depois de saber o resultado da rolagem de acerto. • Comando. Sua empolgação pode acabar contagiando seus aliados. Ao realizar um ataque, você comanda um aliado dentro de 1,5 metros a realizar um ataque corpoa-corpo o acompanhando no mesmo alvo, como uma reação dele. Você ou aliado deve pagar 1 ponto de energia amaldiçoada para realizar o ataque. Caso use essa habilidade, você não pode utilizar ataque extra. • Desarme. Uma boa luta não deve ser contida pelo porte de uma arma. Ao acertar uma criatura com um ataque você aproveita para tentar a desarmar. Você adiciona seu dado de empolgação ao dano desse ataque e o alvo deve fazer uma jogada de ataque corpo a corpo contra o resultado do seu ataque. Em uma falha ele larga um item à sua escolha que esteja manejando. • Esquiva. Com o sangue fervendo, é mais fácil se esquivar de ataques. Ao ser acertado por um ataque corpo-a-corpo você pode usar sua reação para diminuir o dano em um valor igual a uma rolagem do seu dado de empolgação + modificador de destreza. • Trabalho de Pés. Você usa da sua empolgação para trabalhar o seu movimento. Como uma ação bônus, você pode escolher aumentar sua Defesa em um valor igual ao seu dado de empolgação, até o começo do seu próximo turno.",
    "b": 1,
    "execucao": "Passiva",
    "custo": "",
@@ -3648,76 +3648,6 @@
    "alcance": "",
    "gatilho": "",
    "pre": "Rejeitar a Morte"
-  },
-  {
-   "l": 16,
-   "n": "ESTILO MARCIAL",
-   "d": "Embora não possua uma técnica amaldiçoada, o Restringido ainda tem sua maneira distinta de lutar, a qual é manifestada através de seu Estilo Marcial, sendo o equivalente da criação de técnicas amaldiçoadas para ele. Um Estilo Marcial é dividido entre o Fundamento do Estilo, que seria equivalente ao Funcionamento Básico e nas Técnicas Marciais, que são as habilidades que aplicam o fundamento. Os estilos marciais podem tanto ser baseados em artes marciais reais, como karatê, muay thai e várias outras se basear em maneiras de abordar situações e confrontos, como o caso de Toji Fushiguro, que analisava seu alvo, cansava-o e depois atacava. No segundo nível, ao receber o Arsenal Amaldiçoado, é interessante mesclá-lo em seu estilo marcial, incorporando as armas e as técnicas no combate. As técnicas marciais, quando se trata de nível, variam de 1 até 4. Todo restringido começa com acesso a habilidades de nível 1, e recebe acesso ao 2°, 3° e 4° nos níveis 5, 9 e 15, respectivamente. O custo das técnicas marciais é: NÍVEL DA TÉCNICA MARCIAL",
-   "execucao": "Passiva",
-   "custo": "",
-   "alcance": "",
-   "gatilho": "",
-   "pre": ""
-  },
-  {
-   "l": 16,
-   "n": "CUSTO",
-   "d": "Nível 1 2 Pontos de Estamina Nível 2 5 Pontos de Estamina Nível 3 8 Pontos de Estamina Nível 4 12 Pontos de Estamina Um restringido começa com 2 técnicas marciais, e recebe mais uma nos níveis 3, 5, 7, 9, 11, 13, 15, 17 e 19. Sempre que subir de nível pode as alterar livremente.",
-   "execucao": "Passiva",
-   "custo": "",
-   "alcance": "",
-   "gatilho": "",
-   "pre": ""
-  },
-  {
-   "l": 16,
-   "n": "CRIANDO TÉCNICAS MARCIAIS",
-   "d": "Por isso, é necessário se lembrar da ausência de energia. Dois exemplos de técnicas marciais são: uma rasteira acompanhada de um golpe com arma, o qual se torna mais preciso ou um golpe desarmado em um ponto que deixaria o alvo atordoado. O nível define o poder e a capacidade. Habilidades de nível 1, por exemplo, podem ser ataques melhorados ou manobras simples, enquanto as de nível 4 podem ser uma enorme sequência de golpes com técnicas especiais sendo utilizadas para os otimizar ao máximo. Você pode encontrar mais detalhes no capítulo Criação de Técnica, junto de referências e exemplos.",
-   "execucao": "Passiva",
-   "custo": "",
-   "alcance": "",
-   "gatilho": "",
-   "pre": ""
-  },
-  {
-   "l": 16,
-   "n": "ARSENAL AMALDIÇOADO",
-   "d": "Um Restringido recebe acesso a uma certa quantidade de ferramentas amaldiçoadas de graus específicos, as quais se tornam mais poderosas conforme o personagem sobe de nível, seguindo a tabela adiante: TREINAMENTO",
-   "execucao": "Passiva",
-   "custo": "",
-   "alcance": "",
-   "gatilho": "",
-   "pre": ""
-  },
-  {
-   "l": 16,
-   "n": "DÁDIVAS DO CÉU",
-   "d": "Dádivas do Céu são benefícios que os Restringidos recebem do próprio céu, como parte e amplificação da sua restrição celeste. Consegue-se uma dádiva do céu a cada 4 níveis. São elas: •  Agilidade Exímia. Uma leveza anormal e agilidade extrema são traços do seu corpo. Sempre que fizer um teste de perícia ou resistência usando destreza, você recebe um bônus de +2, além de receber 3 metros adicionais de movimento e sempre ignorar terreno difícil. • Físico Robusto. Seu corpo é naturalmente mais robusto e resistente a todo dano que seja causado nele. Você recebe redução de dano contra todo tipo, cujo valor é igual a metade do seu nível de personagem, além de receber um bônus de +2 em testes de perícia ou resistência usando constituição. • Força Devastadora. Você foi dotado com uma força extrema, a qual permite que seus golpes sejam ainda mais potentes, assim como a capacidade física dos seus músculos. A distância de todo pulo ou salto que realizar aumenta em 3 metros, a distância padrão que você empurra com a ação Empurrar aumenta em 4,5 metros e recebe +2 em testes de perícia usando Força. • Indulgente a Feitiçaria. Seu corpo recusa a energia amaldiçoada e, consequentemente, as técnicas. Você recebe Redução de Dano contra danos provindo de técnicas ou aptidões amaldiçoadas igual à metade do seu nível de personagem e um bônus de +1 em TRs de Vontade contra efeitos dessas mesmas fontes. No nível 10, o bônus em TRs aumenta em +1 e, no nível 15, passa a contar também para Fortitude e Reflexos. • Mente Afiada. Você tem uma mente afiada que o permite desenvolver habilidades facilmente. Você se torna treinado em duas perícias adicionais e se torna mestre em uma perícia. Você também recebe um bônus de +2 em testes de perícia ou resistência usando inteligência. • Percepção Aguçada. Sua percepção e seus instintos são aguçados ao máximo, permitindo-o perceber cada detalhe dos seus arredores. Sua atenção aumenta em um valor igual a metade do seu nível de personagem e você recebe um bônus de +3 em rolagens de percepção. Você também recebe um bônus de +2 em testes de perícia ou resistência usando sabedoria. • Reposição Sanguinária. Você consegue repor o seu vigor a partir do sangue derramado. Sempre que um inimigo no qual você causou dano for morto, você recupera 3 pontos de estamina. Você não pode exceder a quantidade de pontos que possuía no início do combate. • Semblante Cativante. Um semblante mais cativante e chamativo foi lhe concedido, apurando seu carisma e presença. Sempre que realizar um teste de perícia utilizando Presença, caso você tire um resultado inferior a metade do seu valor de Presença, você pode optar por tratar o resultado como metade do seu valor de Presença. Além disso, você se torna mestre em uma perícia de Presença à sua escolha e recebe um bônus de +2 em testes de perícia usando Presença. • Vigor Infindável. Você foi dotado de um vigor amplo e infindável e consegue o repor ao triunfar. Seus pontos de vida máximos aumentam em um valor igual ao seu nível de personagem e, a cada 2 níveis, você recebe 1 ponto de estamina máximo adicional.",
-   "execucao": "Passiva",
-   "custo": "",
-   "alcance": "",
-   "gatilho": "",
-   "pre": ""
-  },
-  {
-   "l": 16,
-   "n": "EQUIPAMENTOS",
-   "d": "Mas, é inegável que existem incontáveis equipamentos úteis, os quais servem tanto como extensões de suas capacidades quanto novas possibilidades. Dentro de Feiticeiros & Maldições, você encontrará tudo que precisa saber sobre os equipamentos comuns neste capítulo, enquanto verá sobre Ferramentas Amaldiçoadas no próximo. Em suma, existem quatro tipos principais de equipamentos: •  Armas, as quais são divididas em simples e complexas, possuindo seus próprios valores de dano, peculiaridades de manejo e propriedades distintas. Maioria dos feiticeiros se beneficiará de pelo menos uma arma. • Uniformes, os quais servem não só como uma identificação para os feiticeiros – maioria dos personagens – como também podem receber modificações para os melhorar defensivamente. • Escudos, sendo equipamentos defensivos adicionais que, embora não muito comuns, ainda podem vir para o benefício de feiticeiros que decidam implementálos em seu estilo de combate. • Itens Especiais, divididos em várias categorias e possuindo muitas funções, como os acessórios, que concedem bônus, e as medicinas, que permitem se curar ou eliminar toxinas. Cada tipo de equipamento possui o seu papel dentro de jogo. Além dos equipamentos em si, é necessário compreender antes sobre o inventário e carregamento, pois é impossível que um personagem carregue uma quantidade massiva de itens consigo sem prejuízo. Os equipamentos iniciais de um personagem são padrões, assim como há um ganho definido por grau, ambos explicados nas próximas páginas. No final do capítulo você lerá sobre os Kits de Ferramentas, que são conjuntos de ferramentas e itens que permitem aos seus portadores confeccionar diferentes equipamentos, assim como realizar a manutenção deles ou outras ações exclusivas dentro de descansos.",
-   "execucao": "Passiva",
-   "custo": "",
-   "alcance": "",
-   "gatilho": "",
-   "pre": ""
-  },
-  {
-   "l": 16,
-   "n": "INVENTÁRIO E CARREGAMENTO",
-   "d": "Diferentes espadas podem ter pesos distintos, mas acabam enquadrando como ocupando um único espaço, com a especificidades sendo deixadas de lado para permitir um gerenciamento mais ágil e direto. Por padrão, um item ocupa um espaço, mas há exceções: •  Uniformes sem Revestimento, com Revestimento Leve ou Sob Medida não ocupam espaço. • Itens consumíveis como talismãs e misturas, ocupam meio espaço. • Armas de duas mãos, uniformes com Revestimento Médio, escudos e outros itens mais pesados ocupam dois espaços. • Armas massivas, uniformes com Revestimento Robusto e outros itens muito volumosos ocupam quatro espaços. Quando se trata dos equipamentos, você também pode encontrar quantos espaços um deles ocupa na sua descrição. Você tem um limite de carregamento de 8 espaços + o dobro do seu modificador de força (ou -2 por modificador de Força negativo). Caso ultrapasse esse limite, você fica sobrecarregado, recebendo -5 em sua Defesa e tendo o seu Deslocamento reduzido em 4,5 metros. É impossível carregar uma quantidade de itens superior ao dobro do seu limite de carga. Sendo assim, um personagem com +2 de Força poderia carregar 12 espaços em seu inventário, enquanto um personagem com -1 de Força poderia carregar apenas 6 espaços sem ficar sobrecarregado. Equipamentos continuam ocupando espaços do seu inventário mesmo se estiverem sendo manejados ou vestidos. Então, uma arma que você use e um uniforme que você vista continuarão ocupando espaços. Essa regra de carregamento tem a intenção de adicionar uma necessidade de se gerenciar quantos itens se pode carregar, visto que existem vários no sistema que são poderosos. O mestre pode escolher ignorar essa regra e apenas usar do senso comum como um limite para quantos itens podem ser carregados. A regra considera que você possui uma mochila onde carregar seu equipamento. A própria mochila não ocupa espaço. De forma similar, recipientes cuja única função seja carregar outros itens não ocupam espaço. Por exemplo, a bainha de uma espada está incluída no espaço da própria espada. Porém, recipientes que forneçam benefícios próprios ocupam espaço seguindo a métrica acima. É possível encontrar diferentes formas de contornar esse limite de carga, como a Maldição de Bolso, que consegue armazenar itens. A decisão do Narrador, itens pequenos, como cosméticos, não entram no cálculo do inventário, sendo apenas adicionais ao personagem.",
-   "execucao": "Passiva",
-   "custo": "",
-   "alcance": "",
-   "gatilho": "",
-   "pre": ""
   }
  ]
 }
