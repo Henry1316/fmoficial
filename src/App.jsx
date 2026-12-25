@@ -59,7 +59,10 @@ export default function App(){
  useEffect(()=>{const lista=[...Object.keys(PERS).map(k=>"assets/personagens/"+k+".jpg"),...[...Object.keys(PERS),"familia"].map(k=>"assets/personagens/tinta/"+k+".webp")];let feitos=0;const bad=[];
   lista.forEach(u=>{const im=new Image();const fim=()=>{feitos++;if(feitos===lista.length)setFaltam({bad,total:lista.length})};im.onload=fim;im.onerror=()=>{bad.push(u);fim()};im.src=u})},[]);
  const [wz,setWz]=useState(WZ0);
- useEffect(()=>{const c=ACC[f.pronto?f.esp:wz.esp]||["#7c3aed","#8b5cf6","#a78bfa"],r=document.documentElement.style;r.setProperty("--acc",c[0]);r.setProperty("--acc2",c[1]);r.setProperty("--accl",c[2])},[f.esp,wz.esp,f.pronto]);
+ // Tema por especialização só dentro da ficha; fora dela (ou sem especialização) valem os padrões do index.css.
+ useEffect(()=>{const r=document.documentElement,esp=f.pronto?f.esp:wz.esp,c=tela==="ficha"?ACC[esp]:null;
+  ["--acc","--acc2","--accl"].forEach((k,i)=>c?r.style.setProperty(k,c[i]):r.style.removeProperty(k));
+  if(c)r.dataset.tema=esp;else delete r.dataset.tema},[tela,f.esp,wz.esp,f.pronto]);
  useEffect(()=>{salvar(KEY,f)},[f]);
  const set=(k,v)=>setF(p=>({...p,[k]:v}));
  const nivel=Math.max(1,Math.min(20,num(f.nivel)||1)),meio=Math.floor(nivel/2),B=bt(nivel),preparoMax=f.esp==="Especialista em Combate"?Math.max(0,nivel+mod(f.attrs.SAB)):0;
@@ -171,17 +174,17 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
   {PainelConta}
   {user&&f.campanha&&tela!=="campanhas"&&<AvisoRolagens codigo={f.campanha} uid={user.uid}/>}
-  {nuvem.mestre.aviso&&<div role="alert" className="fixed left-3 right-3 top-[68px] z-50 mx-auto max-w-2xl rounded-[2px] border border-[#27272a] border-l-4 border-l-[#b91c1c] bg-[#121214] p-4 text-sm text-[#f2efe9] font-['IBM_Plex_Sans',sans-serif]">
+  {nuvem.mestre.aviso&&<div role="alert" className="fixed left-3 right-3 top-[68px] z-50 mx-auto max-w-2xl rounded-[2px] border border-[#27272a] border-l-4 border-l-fm-acc bg-[#121214] p-4 text-sm text-[#f2efe9] font-['IBM_Plex_Sans',sans-serif]">
    <p className="break-words"><b>O Mestre alterou sua ficha:</b> {nuvem.mestre.aviso.resumo}</p>
    {nuvem.mestre.outraFicha&&<p className="mt-1 text-[#9b968e]">A alteração é de outra ficha sua. Abra a ficha vinculada à campanha para aplicar.</p>}
-   <div className="mt-3 flex flex-wrap gap-2"><button disabled={nuvem.mestre.outraFicha} onClick={()=>{const m=nuvem.mestre.aplicar();if(m)UI.toast(m)}} className="min-h-[44px] rounded-[2px] bg-[#b91c1c] px-4 font-semibold disabled:opacity-40">Aplicar alterações</button><button onClick={nuvem.mestre.ignorar} className="min-h-[44px] rounded-[2px] border border-[#27272a] px-4 font-semibold">Ignorar</button></div>
+   <div className="mt-3 flex flex-wrap gap-2"><button disabled={nuvem.mestre.outraFicha} onClick={()=>{const m=nuvem.mestre.aplicar();if(m)UI.toast(m)}} className="min-h-[44px] rounded-[2px] bg-fm-acc px-4 font-semibold disabled:opacity-40">Aplicar alterações</button><button onClick={nuvem.mestre.ignorar} className="min-h-[44px] rounded-[2px] border border-[#27272a] px-4 font-semibold">Ignorar</button></div>
   </div>}
   <main className="pt-[60px] pb-16 sm:pb-0">{conteudo}</main>
-  <footer className="border-t border-[#27272a] bg-[#0b0b0c] px-4 pt-4 pb-24 sm:px-20 sm:pb-4 font-['IBM_Plex_Sans',sans-serif] text-xs text-[#9b968e]">
+  <footer className="border-t border-[#27272a] bg-fm-bg px-4 pt-4 pb-24 sm:px-20 sm:pb-4 font-['IBM_Plex_Sans',sans-serif] text-xs text-[#9b968e]">
    <div className="mx-auto flex max-w-5xl flex-col items-center gap-1 text-center sm:flex-row sm:justify-between">
     <p>F&amp;M: Feiticeiros · Projeto de fã sem fins lucrativos</p>
     <div className="flex flex-wrap justify-center gap-x-4">
-     {[["privacidade","Política de Privacidade"],["termos","Termos de Uso"]].map(([k,t])=><button key={k} type="button" onClick={()=>setLegal(k)} className="min-h-[44px] underline underline-offset-4 hover:text-[#f2efe9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b91c1c]">{t}</button>)}
+     {[["privacidade","Política de Privacidade"],["termos","Termos de Uso"]].map(([k,t])=><button key={k} type="button" onClick={()=>setLegal(k)} className="min-h-[44px] underline underline-offset-4 hover:text-[#f2efe9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-fm-acc">{t}</button>)}
     </div>
    </div>
   </footer>

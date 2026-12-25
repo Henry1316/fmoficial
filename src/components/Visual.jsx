@@ -3,7 +3,14 @@ import {EXC} from '../data/regras.js';
 import {num} from '../utils/calc.js';
 
 export const EMB={"Lutador":'<rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5M11 9V5M14 9V5.5M17 9V7M9 18v3h6v-3"/>',"Especialista em Combate":'<path d="M5 4l14 14M19 4L5 18M3 6l3-3M21 6l-3-3M7 20l-3-3M17 20l3-3"/>',"Especialista em Técnica":'<circle cx="12" cy="12" r="2"/><path d="M12 7a5 5 0 1 1-5 5M12 2.5a9.5 9.5 0 1 1-9.5 9.5"/>',"Controlador":'<ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="5.5" cy="10.5" r="2"/><circle cx="9.5" cy="6.5" r="2"/><circle cx="14.5" cy="6.5" r="2"/><circle cx="18.5" cy="10.5" r="2"/>',"Suporte":'<path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/><path d="M12 8v8M8 12h8"/>',"Restringido":'<circle cx="12" cy="12" r="8"/><path d="M6 18L18 6"/>',"Clã Gojo":'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',"Clã Inumaki":'<path d="M4 9h16M6 9v4l2-2 2 2 2-2 2 2 2-2 2 2V9"/>',"Clã Kamo":'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',"Clã Zenin":'<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="4"/>'};
-export const Emblema=({k,s=28})=><svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:EMB[k]||'<circle cx="12" cy="12" r="8"/>'}}/>;
+// Ícones PNG das especializações (public/assets/especializacoes). Clãs e reserva continuam em SVG.
+const ICONE_ESP={"Lutador":"lutador","Especialista em Combate":"combate","Especialista em Técnica":"tecnica","Controlador":"controlador","Suporte":"suporte","Restringido":"restringido"};
+export const Emblema=({k,s=28,className=""})=>{
+ const [falhou,setFalhou]=React.useState(null),arq=ICONE_ESP[k];
+ // Se o PNG não carregar, volta para o SVG em vez de mostrar imagem quebrada.
+ if(arq&&falhou!==arq)return <img src={"assets/especializacoes/"+arq+".png"} alt="" aria-hidden="true" width={s} height={s} style={{width:s,height:s}} onError={()=>setFalhou(arq)} className={"object-contain shrink-0 "+className}/>;
+ return <svg className={"shrink-0 "+className} viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:EMB[k]||'<circle cx="12" cy="12" r="8"/>'}}/>;
+};
 // Personagens decorativos (assets/personagens). "t" = versão em traço transparente para tingir.
 export const PERS={yuji:"Yuji Itadori",gojo:"Satoru Gojo",megumi:"Megumi Fushiguro",nobara:"Nobara Kugisaki",maki:"Maki Zen'in",inumaki:"Toge Inumaki",yuta:"Yuta Okkotsu",geto:"Suguru Geto",sukuna:"Ryomen Sukuna",naoya:"Naoya Zen'in",higuruma:"Hiromi Higuruma",yuki:"Yuki Tsukumo",uro:"Uro Takako",ishigori:"Ryu Ishigori"};
 export const pImg=k=>"assets/personagens/"+k+".jpg";

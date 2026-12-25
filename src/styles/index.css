@@ -5,13 +5,17 @@
 
 /* ───────── Tokens ───────── */
 :root{
- --bg:#0f1115;--sf:#171a21;--sf2:#1e222b;--lin:#262b36;--lin2:#323846;
+ --bg:#0b0b0c;--sf:#121214;--sf2:#18181b;--lin:#27272a;--lin2:#3f3f46;
  --tx:#f3f4f6;--mut:#9ca3af;--dim:#6b7280;
- /* App.jsx grava --acc/--acc2/--accl inline conforme a especialização.
-    O !important aqui vence o inline e mantém um único acento (índigo).
-    Para voltar às cores por especialização, apague estas 3 linhas. */
- --acc:#6366f1!important;--acc2:#818cf8!important;--accl:#818cf8!important;
+ /* Padrão fora da ficha. Dentro dela, App.jsx sobrescreve com as cores da especialização. */
+ --acc:#b91c1c;--acc2:#ef4444;--accl:#ef4444;
  color-scheme:dark;
+}
+/* Fundo levemente tingido pela especialização (só quando há tema ativo). */
+:root[data-tema]{
+ --bg:color-mix(in srgb,var(--acc) 5%,#0b0b0c);
+ --sf:color-mix(in srgb,var(--acc) 4%,#121214);
+ --sf2:color-mix(in srgb,var(--acc) 4%,#18181b);
 }
 
 /* ───────── Base ───────── */
@@ -50,10 +54,10 @@ button:disabled{cursor:not-allowed}
 
 /* ───────── Acento único: remapeia as classes violeta usadas nas telas ───────── */
 .bg-violet-600{background-color:var(--acc)!important}
-.hover\:bg-violet-500:hover{background-color:var(--acc2)!important}
+.hover\:bg-violet-500:hover,.hover\:bg-fm-acc2:hover{background-color:color-mix(in srgb,var(--acc) 82%,#000)!important}
 .bg-violet-700{background-color:color-mix(in srgb,var(--acc) 38%,var(--sf2))!important}
 .text-violet-300,.text-violet-400{color:var(--accl)!important}
-.text-violet-200{color:#c7d2fe!important}
+.text-violet-200{color:var(--accl)!important}
 .border-violet-500{border-color:var(--acc)!important}
 
 /* ───────── Superfícies: remapeia os hex antigos das telas ───────── */
@@ -67,7 +71,7 @@ button:disabled{cursor:not-allowed}
 .bg-\[\#33335a\],.hover\:bg-\[\#33335a\]:hover{background-color:color-mix(in srgb,var(--acc) 22%,var(--sf2))!important}
 .border-\[\#26263f\],.border-\[\#2a2a2a\]{border-color:var(--lin)!important}
 .border-\[\#383852\]{border-color:var(--lin2)!important}
-.bg-\[\#0a0a12\]\/95{background-color:rgba(15,17,21,.94)!important}
+.bg-\[\#0a0a12\]\/95{background-color:color-mix(in srgb,var(--bg) 94%,transparent)!important}
 
 /* ───────── Herói (cabeçalho) e decoração: plano e discreto ───────── */
 .tinta{background:var(--acc);-webkit-mask:var(--img) center/contain no-repeat;mask:var(--img) center/contain no-repeat}
@@ -75,6 +79,7 @@ button:disabled{cursor:not-allowed}
 .deco{position:fixed;bottom:0;width:min(34vw,420px);height:82vh;pointer-events:none;z-index:0;opacity:.16}
 .deco.esq{left:-2vw}
 .deco.dir{right:-2vw}
+.deco.tinta{background:var(--acc2)} /* um tom acima do acento, acompanha o tema */
 .kanji{display:none!important}
 @media (max-width:1100px){.deco{display:none!important}}
 .palco{position:relative;z-index:1}
@@ -100,7 +105,7 @@ button:disabled{cursor:not-allowed}
 /* ───────── Avisos (toasts) e diálogo ───────── */
 .toasts{position:fixed;z-index:60;left:1rem;right:1rem;bottom:1rem}
 dialog{color:var(--tx)}
-dialog::backdrop{background:rgba(8,9,12,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+dialog::backdrop{background:rgba(6,6,7,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 dialog[open]{animation:dlg .14s ease-out}
 @keyframes dlg{from{opacity:0;transform:translateY(6px) scale(.98)}}
 
@@ -112,7 +117,7 @@ dialog[open]{animation:dlg .14s ease-out}
  .stat-nome{display:none}
  .stat{gap:6px 10px!important;padding:6px 8px!important;font-size:12px}
  .stat .selo{width:30px!important;height:30px!important}
- .navprinc{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0!important;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(15,17,21,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--lin);gap:2px!important}
+ .navprinc{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0!important;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 96%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--lin);gap:2px!important}
  .navprinc button{flex-direction:column;gap:2px;min-height:54px!important;font-size:10.5px!important;border-radius:12px!important;padding:4px 2px!important}
  button:not([class*="w-6"]):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]){min-height:40px}
  button[class*="w-6"],button[class*="w-7"]{min-width:34px;min-height:34px}
