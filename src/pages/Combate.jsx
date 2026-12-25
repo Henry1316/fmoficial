@@ -9,24 +9,27 @@ export default function renderCombate(ctx,...args){
  const Combate=()=>{
   const ac=f.acoes||{},dvTam=(VIDA[f.esp]||[0,10])[1],dvRest=Math.max(0,nivel-f.dv),metade=(a)=>[Math.min(a[1],a[0]+Math.ceil(a[1]/2)),a[1]];
   const BONG={Quarto:1,Terceiro:2,Segundo:3,Primeiro:4,Especial:5};
-  const infoCustom=(a)=>{const attr=a.attr||({mel:"FOR",dist:"DES",amal:f.chave}[a.tipo]||"FOR"),tr=a.tr!==false,o=num(a.out);
-   const pb=[["Mod. "+attr,M(attr)],["½ Nível",meio],...(tr?[["Treinamento",B]]:[]),...(o?[["Outros",o]]:[])],dm=a.somar!==false&&a.tipo!=="amal"?M(attr):0,dd=(a.dano||"").trim();
-   return{id:a.id,src:"custom",nome:a.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:dd?dd+(dm?(dm>0?"+":"")+dm:""):"",margem:num(a.margem)||f.margem||20,sub:({mel:"Corpo a corpo",dist:"À distância",amal:"Amaldiçoado"}[a.tipo]||"")+" · "+attr,raw:a}};
-  const infoArma=(it)=>{const dist=/dist|arremesso/i.test((it.s||"")+(it.c||"")),attr=dist?"DES":(/fineza/i.test(it.p||"")&&M("DES")>M("FOR")?"DES":"FOR"),bn=BONG[it.grau]||0,tr=it.tr!==false;
-   const pb=[["Mod. "+attr,M(attr)],["½ Nível",meio],...(tr?[["Treinamento",B]]:[])],dn=(it.dano||"").split("/")[0].replace(/\s*(Ct|Im|Pf)\s*$/,""),mod=M(attr)+bn;
-   return{id:it.id,src:"arma",nome:it.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:/\d+d\d+/.test(dn)?dn+(mod>=0?"+":"")+mod:"",margem:(it.crit&&it.crit!=="-"?num(it.crit):(f.margem||20))-((it.encs||[]).includes("Certeira")?1:0),sub:(it.s||"Arma")+(it.grau?" · "+it.grau+" grau":"")+" · "+attr,extra:bn?["Bônus de arma: +"+bn+" de dano"]:[]}};
+  const temManual=(v)=>v!==""&&v!==undefined&&v!==null;
+  const infoCustom=(a)=>{const attr=a.attr||({mel:"FOR",dist:"DES",amal:f.chave}[a.tipo]||"FOR"),tr=a.tr!==false,o=num(a.out),hm=temManual(a.acertoManual);
+   const pb=hm?[["Acerto manual",num(a.acertoManual)]]:[["Mod. "+attr,M(attr)],["½ Nível",meio],...(tr?[["Treinamento",B]]:[]),...(o?[["Bônus de acerto",o]]:[])],dm=a.somar!==false&&a.tipo!=="amal"?M(attr):0,dd=(a.dano||"").trim();
+   return{id:a.id,src:"custom",nome:a.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:dd?dd+(dm?(dm>0?"+":"")+dm:""):"",margem:num(a.margem)||f.margem||20,sub:({mel:"Corpo a corpo",dist:"À distância",amal:"Amaldiçoado"}[a.tipo]||"")+" · "+attr+(hm?" · manual":""),raw:a}};
+  const infoArma=(it)=>{const dist=/dist|arremesso/i.test((it.s||"")+(it.c||"")),attr=dist?"DES":(/fineza/i.test(it.p||"")&&M("DES")>M("FOR")?"DES":"FOR"),bn=BONG[it.grau]||0,tr=it.tr!==false,ob=num(it.bonusAcerto),hm=temManual(it.acertoManual);
+   const pb=hm?[["Acerto manual",num(it.acertoManual)]]:[["Mod. "+attr,M(attr)],["½ Nível",meio],...(tr?[["Treinamento",B]]:[]),...(ob?[["Bônus de acerto",ob]]:[])],dn=(it.dano||"").split("/")[0].replace(/\s*(Ct|Im|Pf)\s*$/,""),mod=M(attr)+bn;
+   return{id:it.id,src:"arma",nome:it.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:/\d+d\d+/.test(dn)?dn+(mod>=0?"+":"")+mod:"",margem:(it.crit&&it.crit!=="-"?num(it.crit):(f.margem||20))-((it.encs||[]).includes("Certeira")?1:0),sub:(it.s||"Arma")+(it.grau?" · "+it.grau+" grau":"")+" · "+attr+(hm?" · manual":""),extra:bn?["Bônus de arma: +"+bn+" de dano"]:[],raw:it}};
   const lista=[...f.itens.filter(i=>i.t==="arma"&&i.eq).map(infoArma),...f.ataques.map(infoCustom)];
   const testar=(x)=>atacar(x.nome,x.pb,x.dano,x.margem,x.extra);
   const soDano=(x,cr)=>{const r=rd(x.dano,cr);mostrar({nome:"Dano — "+x.nome+(cr?" (crítico)":""),semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
   const livre=()=>{let ex=(fm.rl||"").trim().toLowerCase().replace(/(^|[^\d])d(\d+)/g,"$11d$2");if(!ex)return;const r=rd(ex,false);mostrar({nome:"Rolagem livre: "+ex,semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
   const upA=(id,pt)=>set("ataques",f.ataques.map(a=>a.id===id?{...a,...pt}:a));
+  const upI=(id,pt)=>set("itens",f.itens.map(i=>i.id===id?{...i,...pt}:i));
   const Campo=(a,set2)=><div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs text-gray-400">
    <label className="flex flex-col gap-1">Tipo<select className="w-full" value={a.tipo} onChange={e=>set2({tipo:e.target.value,attr:""})}><option value="mel">Corpo a corpo</option><option value="dist">À distância</option><option value="amal">Amaldiçoado</option></select></label>
    <label className="flex flex-col gap-1">Atributo<select className="w-full" value={a.attr||({mel:"FOR",dist:"DES",amal:f.chave}[a.tipo])} onChange={e=>set2({attr:e.target.value})}>{ATTRS.map(([k])=><option key={k}>{k}</option>)}</select></label>
    <label className="flex flex-col gap-1">Dano<input className="w-full tabular-nums" placeholder="1d8" value={a.dano||""} onChange={e=>set2({dano:e.target.value})}/></label>
-   <label className="flex flex-col gap-1">Outros bônus<input type="number" className="w-full tabular-nums" value={a.out||0} onChange={e=>set2({out:e.target.value})}/></label>
+   <label className="flex flex-col gap-1">Bônus de acerto<input type="number" className="w-full tabular-nums" value={a.out||0} onChange={e=>set2({out:e.target.value})}/></label>
+   <label className="flex flex-col gap-1">Acerto manual (opcional)<input type="number" className="w-full tabular-nums" placeholder="Automático" value={a.acertoManual??""} onChange={e=>set2({acertoManual:e.target.value})}/></label>
    <label className="flex flex-col gap-1">Crítico a partir de<input type="number" className="w-full tabular-nums" value={a.margem||20} onChange={e=>set2({margem:e.target.value})}/></label>
-   <div className="flex flex-col justify-end gap-2 col-span-2 sm:col-span-1">
+   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 col-span-2 sm:col-span-3">
     <label className="flex items-center gap-2 min-h-[28px]"><input type="checkbox" style={{minWidth:"auto"}} checked={a.tr!==false} onChange={e=>set2({tr:e.target.checked})}/>Treinado</label>
     <label className="flex items-center gap-2 min-h-[28px]"><input type="checkbox" style={{minWidth:"auto"}} checked={a.somar!==false} onChange={e=>set2({somar:e.target.checked})}/>+ mod. no dano</label>
    </div></div>;
@@ -38,7 +41,7 @@ export default function renderCombate(ctx,...args){
     <div className="bg-fm-sf2 rounded-xl py-2 flex flex-col items-center gap-1"><div className="text-[11px] text-gray-400">CRÍTICO <span className="tabular-nums">{x.margem<20?x.margem+"+":"20"}</span></div><div className="font-bold text-sm min-h-[1.75rem] leading-7">{x.dano?"dados ×2":"—"}</div>{x.dano&&<DiceBtn onClick={()=>soDano(x,true)}/>}</div>
    </div>
    {x.src==="custom"?<details><summary className="cursor-pointer min-h-[44px] flex items-center text-xs text-gray-400">Editar ataque</summary><div className="mt-1 space-y-3"><label className="flex flex-col gap-1 text-xs text-gray-400">Nome<input className="w-full" value={x.raw.n} onChange={e=>upA(x.id,{n:e.target.value})}/></label>{Campo(x.raw,pt=>upA(x.id,pt))}<button className="min-h-[44px] text-red-300 text-xs" onClick={()=>set("ataques",f.ataques.filter(a=>a.id!==x.id))}>Remover ataque</button></div></details>
-    :<p className="text-[11px] text-gray-500">Gerencie esta arma (grau, encantamentos, equipar) no Inventário.</p>}
+    :<details><summary className="cursor-pointer min-h-[44px] flex items-center text-xs text-gray-400">Ajustar acerto</summary><div className="mt-1 space-y-2"><div className="grid grid-cols-2 gap-3 text-xs text-gray-400"><label className="flex flex-col gap-1">Bônus de acerto<input type="number" className="w-full tabular-nums" value={x.raw.bonusAcerto||0} onChange={e=>upI(x.id,{bonusAcerto:e.target.value})}/></label><label className="flex flex-col gap-1">Acerto manual (opcional)<input type="number" className="w-full tabular-nums" placeholder="Automático" value={x.raw.acertoManual??""} onChange={e=>upI(x.id,{acertoManual:e.target.value})}/></label></div><p className="text-[11px] text-gray-500">Se preencher Acerto manual, ele substitui o cálculo automático. Grau, encantamentos e equipar ficam no Inventário.</p></div></details>}
   </div>;
   return <div className="space-y-4">
    <section className="flex items-center gap-2">
