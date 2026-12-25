@@ -3,9 +3,9 @@ import { BTN_PRIMARIO, CORPO, FOCO, TITULO, asset } from './estilo'
 export default function Topbar({ usuario, onMenu, onInicio, onEntrar, onPersonagens }) {
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-40 flex h-[60px] items-center justify-between gap-3 border-b border-[#27272a] bg-[#0b0b0c] px-3 text-[#f2efe9] sm:px-5 ${CORPO}`}
+      className={`fixed inset-x-0 top-0 z-40 flex h-[60px] items-center justify-between gap-2 border-b border-[#27272a] bg-[#0b0b0c] px-3 text-[#f2efe9] sm:gap-3 sm:px-5 ${CORPO}`}
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <button
           type="button"
           onClick={onMenu}
@@ -17,19 +17,20 @@ export default function Topbar({ usuario, onMenu, onInicio, onEntrar, onPersonag
           ))}
         </button>
 
-        <button type="button" onClick={onInicio} className={`flex min-w-0 cursor-pointer items-center gap-2.5 ${FOCO}`}>
+        <button type="button" onClick={onInicio} className={`flex min-w-0 cursor-pointer items-center gap-2 sm:gap-2.5 ${FOCO}`}>
           <img
             src={asset('logo.png')}
             alt=""
             className="h-[34px] w-[34px] shrink-0 rounded-full border border-[#27272a] object-cover"
           />
-          <span className={`truncate text-[19px] font-extrabold leading-none tracking-[0.04em] sm:text-[22px] ${TITULO}`}>
-            F&amp;M: Feiticeiros
+          <span className={`whitespace-nowrap text-[20px] font-extrabold leading-none tracking-[0.04em] sm:text-[22px] ${TITULO}`}>
+            <span className="sm:hidden">F&amp;M</span>
+            <span className="hidden sm:inline">F&amp;M: Feiticeiros</span>
           </span>
         </button>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         <span className="hidden max-w-[180px] truncate text-[13px] text-[#9b968e] sm:inline">
           {usuario ? usuario.displayName || usuario.email : 'Visitante'}
         </span>
