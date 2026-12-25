@@ -28,6 +28,8 @@ import Personagens from './components/Personagens.jsx';
 import Referencias from './components/Referencias.jsx';
 import AjudaModal from './components/AjudaModal.jsx';
 import LegalModal from './components/LegalModal.jsx';
+import {AvisoRolagens} from './components/FeedRolagens.jsx';
+import {registrarRolagem} from './services/fichasService.js';
 
 const WZ0={passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1};
 
@@ -69,17 +71,30 @@ export default function App(){
  const bonusGrau=g=>g===2?B+Math.floor(B/2):g===1?B:0;
 const almaMax=f.pv[1],almaAt=Math.min(almaMax,f.alma??almaMax),almaPct=almaMax?almaAt/almaMax:1,estadoAlma=almaAt<=0?"Destruída":almaPct>=.75?"Estável":almaPct>=.5?"Danificado":almaPct>=.25?"Instável":"Crítico",almaPen={"Estável":0,"Danificado":3,"Instável":6,"Crítico":8,"Destruída":8}[estadoAlma],almaCusto={"Estável":0,"Danificado":2,"Instável":3,"Crítico":5,"Destruída":5}[estadoAlma];
 
+ // Envia a rolagem ao feed da campanha. Sem conta ou campanha não faz nada, e uma falha nunca trava a rolagem local.
+ function publicar(r){
+  if(!user||!f.campanha)return;
+  try{
+   const d20=!r.semD20&&typeof r.dado==="number",partes=r.partes||[],linhas=r.linhas||[],bonus=partes.reduce((t,p)=>t+p[1],0);
+   const iDano=linhas.findIndex(l=>String(l).startsWith("Dano se acertar")),dano=iDano<0?null:Number(String(linhas[iDano]).split(": ").pop());
+   const formula=d20?(r.dados?"2d20 ("+r.modo+")":"d20")+(bonus?" "+sg(bonus):""):r.semD20?(linhas[0]||"").replace(/ \[[^\]]*\]/g,""):"";
+   const detalhe=[d20?"d20: "+r.dado+(r.dados?" ["+r.dados.join(", ")+"]":""):"",partes.map(([l,v])=>l+" "+sg(v)).join(", "),...linhas].filter(Boolean).join(" · ");
+   const origem=r.nome.startsWith("TR ")?"tr":PERICIAS.some(p=>p[0]===r.nome)?"pericia":r.semD20?"dano":"ataque";
+   registrarRolagem(f.campanha,{uid:user.uid,autor:f.nome||user.displayName||"Jogador",titulo:r.nome,formula,total:r.semTotal?null:r.total,detalhe,origem,dado:d20?r.dado:null,dano}).catch(()=>{});
+  }catch(e){}
+ }
+
  function rolar(nome,partes,aviso){partes=[...partes,...(almaPen?[["Alma "+estadoAlma,-almaPen]]:[]),...((f.exaust||0)?[["Exaustão "+f.exaust,-f.exaust]]:[])];if(estadoAlma==="Crítico")aviso=(aviso?aviso+" ":"")+"Alma Crítica: role com desvantagem.";
   const d=()=>1+Math.floor(Math.random()*20);
   const a=d(),b=modo==="normal"?null:d();
   const dado=b===null?a:modo==="vantagem"?Math.max(a,b):Math.min(a,b);
   const total=dado+partes.reduce((s,p)=>s+p[1],0);
   const r={nome,dado,dados:b===null?null:[a,b],modo,partes,total,aviso};
-  setRes(r);setHist(h=>[r,...h].slice(0,15));
+  setRes(r);setHist(h=>[r,...h].slice(0,15));publicar(r);
  }
  const d20r=()=>1+Math.floor(Math.random()*20);
  const rd=(expr,crit)=>{let tot=0,pt=[];String(expr||"").replace(/\s/g,"").replace(/([+-]?)(\d+)d(\d+)|([+-]?)(\d+)(?!d)/g,(m,s1,n,fc,s2,k)=>{if(n){const sgn=s1==="-"?-1:1,cnt=num(n)*(crit?2:1),rs=[];for(let i=0;i<cnt;i++)rs.push(1+Math.floor(Math.random()*num(fc)));tot+=sgn*rs.reduce((a,b)=>a+b,0);pt.push((s1==="-"?"−":"")+cnt+"d"+fc+" ["+rs.join(",")+"]")}else if(k){const v=(s2==="-"?-1:1)*num(k);tot+=v;pt.push(sg(v))}return m});return{tot,txt:pt.join(" ")}};
- const mostrar=(r)=>{setRes(r);setHist(h=>[r,...h].slice(0,15))};
+ const mostrar=(r)=>{setRes(r);setHist(h=>[r,...h].slice(0,15));publicar(r)};
  function atacar(nome,partes,dano,margem,extra){partes=[...partes,...(almaPen?[["Alma "+estadoAlma,-almaPen]]:[]),...((f.exaust||0)?[["Exaustão "+f.exaust,-f.exaust]]:[])];
   const a=d20r(),b=modo==="normal"?null:d20r();
   const dado=b===null?a:modo==="vantagem"?Math.max(a,b):Math.min(a,b);
@@ -155,6 +170,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   <Topbar usuario={user} onMenu={()=>setMenu(true)} onInicio={()=>setTela("inicio")} onEntrar={entrar} onPersonagens={()=>setTela("personagens")}/>
   <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
   {PainelConta}
+  {user&&f.campanha&&tela!=="campanhas"&&<AvisoRolagens codigo={f.campanha} uid={user.uid}/>}
   {nuvem.mestre.aviso&&<div role="alert" className="fixed left-3 right-3 top-[68px] z-50 mx-auto max-w-2xl rounded-[2px] border border-[#27272a] border-l-4 border-l-[#b91c1c] bg-[#121214] p-4 text-sm text-[#f2efe9] font-['IBM_Plex_Sans',sans-serif]">
    <p className="break-words"><b>O Mestre alterou sua ficha:</b> {nuvem.mestre.aviso.resumo}</p>
    {nuvem.mestre.outraFicha&&<p className="mt-1 text-[#9b968e]">A alteração é de outra ficha sua. Abra a ficha vinculada à campanha para aplicar.</p>}

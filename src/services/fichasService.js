@@ -1,4 +1,4 @@
-import {collection,doc,getDoc,getDocs,setDoc,deleteDoc,runTransaction,deleteField,updateDoc} from 'firebase/firestore';
+import {collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,runTransaction,deleteField,updateDoc,onSnapshot,query,orderBy,limit,writeBatch,serverTimestamp} from 'firebase/firestore';
 import {db} from '../lib/firebase.js';
 import {novoId} from '../utils/id.js';
 import {normalizarFicha,empacotar,criarDebounce} from '../utils/fichaNuvem.js';
@@ -107,3 +107,35 @@ export async function salvarCapaCampanha(camp,valor){
  return valor?{[campo]:valor}:{capa:"",foto:""};
 }
 export const sairDaCampanha=(uid,codigo)=>deleteDoc(doc(db,"campanhas",codigo,"jogadores",uid));
+
+// Feed de rolagens da mesa: campanhas/{codigo}/rolagens/{rolagemId}.
+const colRolagens=codigo=>collection(db,"campanhas",codigo,"rolagens");
+const numero=v=>typeof v==="number"&&Number.isFinite(v)?v:null;
+const texto=(v,max)=>String(v??"").slice(0,max);
+
+// O Firestore recusa "undefined", então todo campo sai com um valor. "dado" é o d20 natural.
+export async function registrarRolagem(codigo,{uid,autor,titulo,formula,total,detalhe,origem,dado,dano,ref}){
+ if(!db||!codigo||!uid)return;
+ await addDoc(colRolagens(codigo),{uid,autor:texto(autor,60),titulo:texto(titulo,120),formula:texto(formula,120),detalhe:texto(detalhe,500),
+  origem:texto(origem,20),total:numero(total),dado:numero(dado),dano:numero(dano),ref:texto(ref,40),criadoEm:serverTimestamp()});
+}
+
+// Mais recentes primeiro. Devolve a função que desinscreve.
+export function ouvirRolagens(codigo,callback,limite=25,aoFalhar=()=>{}){
+ if(!db||!codigo)return()=>{};
+ return onSnapshot(query(colRolagens(codigo),orderBy("criadoEm","desc"),limit(limite)),{includeMetadataChanges:true},sn=>{
+  callback(sn.docs.map(d=>{const c=d.data({serverTimestamps:"estimate"});return {...c,id:d.id,criadoEm:c.criadoEm&&c.criadoEm.toMillis?c.criadoEm.toMillis():Date.now()}}),{doServidor:!sn.metadata.fromCache});
+ },aoFalhar);
+}
+
+// Só o mestre (garantido pelas regras do Firestore). Apaga em lotes, pois cada batch aceita até 500 operações.
+export async function limparRolagens(codigo){
+ for(;;){
+  const q=await getDocs(query(colRolagens(codigo),limit(400)));
+  if(q.empty)return;
+  const lote=writeBatch(db);
+  q.forEach(d=>lote.delete(d.ref));
+  await lote.commit();
+  if(q.size<400)return;
+ }
+}

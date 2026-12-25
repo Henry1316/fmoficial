@@ -13,7 +13,8 @@ import {DB} from '../data/index.js';
 import {FichaMestreModal} from '../components/FichaMestreModal.jsx';
 import {Catalogo} from '../components/Catalogo.jsx';
 import {BTN as BOTAO,BTN_PRIMARIO,CORPO,TITULO} from '../components/estilo.js';
-import {capaDe,salvarCapaCampanha} from '../services/fichasService.js';
+import {capaDe,salvarCapaCampanha,registrarRolagem,ouvirRolagens,limparRolagens} from '../services/fichasService.js';
+import {PainelRolagens} from '../components/FeedRolagens.jsx';
 
 const CAPA_LARGURA=800,CAPA_LIMITE=400*1024;
 
@@ -80,7 +81,10 @@ export function Mestre({onSair}){
 const DEF0={jog:[],mesa:[],rod:1,lib:[],turno:null,modo:"n",auto:true,comp:false};
  const {user}=useAuth(),[contaM,setContaM]=useState(false),[capaDeId,setCapaDeId]=useState("");
  const [st,setSt]=useState(()=>carregarMesa(DEF0));
- const [rolagens,setRolagens]=useState([]);
+ const [rolagens,setRolagens]=useState([]),[feed,setFeed]=useState([]),[erroFeed,setErroFeed]=useState("");
+ const campFeed=fbAtivo&&user&&st.camp?st.camp:"";
+ useEffect(()=>{setFeed([]);setErroFeed("");if(!campFeed)return;
+  return ouvirRolagens(campFeed,l=>{setFeed(l);setErroFeed("")},25,e=>setErroFeed("Não foi possível receber o feed: "+fbMsg(e)))},[campFeed,user&&user.uid]);
  const [tab,setTab]=useState("jog"),[log,setLog]=useState([]),[alvo,setAlvo]=useState(""),[ui,setUi]=useState({}),[fl,setFl]=useState({pat:"Comum",di:1,arq:"Lutador",tam:"Médio",qtd:1,nd:5,nome:"",ori:"Espírito Amaldiçoado",sub:"Comum",fr:MFR[2],ae:false});
  useEffect(()=>{salvar(MKEY,st)},[st]);
  useEffect(()=>{if(!fbAtivo||!user||!st.camp)return;const nm=x=>(x||"").trim().toLowerCase();return onSnapshot(collection(db,"campanhas",st.camp,"jogadores"),sn=>{const novos=[];sn.forEach(d=>{const c=d.data();try{const fj=JSON.parse(c.dados);if(fj&&fj.attrs&&fj.pv)novos.push({uid:c.uid||d.id,at:c.atualizado||0,f:fj})}catch(e){}});if(!novos.length)return;setSt(s=>{const jog=[...s.jog];novos.forEach(n=>{const i=jog.findIndex(j=>j.uid===n.uid||(!j.uid&&nm(j.f.nome)&&nm(j.f.nome)===nm(n.f.nome)));if(i>=0){if((jog[i].cloudAt||0)<n.at)jog[i]={...jog[i],f:n.f,uid:n.uid,cloudAt:n.at}}else jog.push({id:muid(),f:n.f,uid:n.uid,cloudAt:n.at})});return {...s,jog}})},e=>say("Campanha: "+fbMsg(e)))},[user&&user.uid,st.camp]);
@@ -117,24 +121,35 @@ const setJ=(id,fn)=>up({jog:st.jog.map(j=>j.id===id?{...j,...fn(j)}:j)});
  const dano=(m,v,rd)=>{const p=calcDano(m,v,rd);setM(m.id,()=>p);if(p.dmOn)say(m.nome+" entra em Desafiando a Morte: perde metade das ações e faz TR de Fortitude todo turno.")};
  const danoLote=(ids,v,rd)=>{if(!ids.length||!v)return;up({mesa:st.mesa.map(m=>ids.includes(m.id)?{...m,...calcDano(m,v,rd)}:m)});say("Dano "+v+(rd?" (com RD)":" (direto)")+" em "+ids.length+" inimigo(s).")};
  const curaM=(m,v)=>{const k=m.dmOn?Math.floor(v/2):v,pv=Math.min(m.s.pvMax,m.pv+k);setM(m.id,()=>({pv,...(pv>0?{dmOn:false,final:false,neg:0}:{})}))};
- const testeDM=m=>{const cd=25+Math.floor((m.neg||0)/50),x=d20v(st.modo),b=m.s.tr.Fortitude,tot=x.r+b,ok=tot>=cd;setM(m.id,()=>({final:!ok}));rol(m.nome+" — Desafiando a Morte: Fortitude d20 "+x.r+x.t+" "+sg(b)+" = "+tot+" vs CD "+cd+(ok?" — resiste e continua lutando":" — FALHA: pode ser finalizada com uma ação completa"))};
- const rol=t=>{say(t);setRolagens(l=>[t,...l].slice(0,20))};
+ const testeDM=m=>{const cd=25+Math.floor((m.neg||0)/50),x=d20v(st.modo),b=m.s.tr.Fortitude,tot=x.r+b,ok=tot>=cd;setM(m.id,()=>({final:!ok}));rol(m.nome+" — Desafiando a Morte: Fortitude d20 "+x.r+x.t+" "+sg(b)+" = "+tot+" vs CD "+cd+(ok?" — resiste e continua lutando":" — FALHA: pode ser finalizada com uma ação completa"),{titulo:m.nome+" — Desafiando a Morte",formula:"d20 "+sg(b),total:tot,dado:x.r})};
+ // "info" alimenta o painel do Mestre com o texto completo. "pub" é o que os jogadores podem ver; sem ele, nada é enviado.
+ const rol=(t,info,pub)=>{say(t);const id=muid()+"-"+Date.now().toString(36),envia=!!(campFeed&&pub);
+  setRolagens(l=>[{...info,id,camp:campFeed,autor:"Mestre",detalhe:t,criadoEm:Date.now(),visibilidade:!campFeed?"":!envia?"só você":pub.dano==null?"jogadores sem o dano":"jogadores com o dano"},...l].slice(0,25));
+  if(envia)try{registrarRolagem(campFeed,{...pub,uid:user.uid,autor:"Mestre",origem:"mestre",ref:id}).catch(()=>{})}catch(e){}};
+ const refsLocais=new Set(rolagens.map(r=>r.id));
+ const historico=[...rolagens.filter(r=>r.camp===campFeed),...feed.filter(r=>!refsLocais.has(r.ref))].sort((a,b)=>b.criadoEm-a.criadoEm).slice(0,25);
  const al=st.jog.find(j=>j.id===alvo);
  const atacar=m=>{const a=d20m(),tot=a+m.s.ac,df=al?mpdados(al.f).def:null,cr=a===20,hit=a===20||(a!==1&&df!==null&&tot>df),dg=rolaExpr(m.s.dado,cr);
-  rol(m.nome+" ataca"+(al?" "+(al.f.nome||"jogador"):"")+": d20 "+a+" "+sg(m.s.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(a===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" ("+dg.txt+")")};
-const teste=(m,nome,b)=>{const x=d20v(st.modo);rol(m.nome+" — "+nome+": d20 "+x.r+x.t+" "+sg(b)+" = "+(x.r+b))};
+  const info={titulo:m.nome+" — Ataque",formula:"d20 "+sg(m.s.ac),total:tot,dado:a},ver=st.danoPub===true;
+  rol(m.nome+" ataca"+(al?" "+(al.f.nome||"jogador"):"")+": d20 "+a+" "+sg(m.s.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(a===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" ("+dg.txt+")",info,{...info,detalhe:"d20: "+a+(ver?" · Dano "+dg.t+" ("+dg.txt+")":""),dano:ver?dg.t:null})};
+const teste=(m,nome,b)=>{const x=d20v(st.modo);rol(m.nome+" — "+nome+": d20 "+x.r+x.t+" "+sg(b)+" = "+(x.r+b),{titulo:m.nome+" — "+nome,formula:"d20 "+sg(b),total:x.r+b,dado:x.r})};
  const setA=(m,i,p)=>setM(m.id,()=>({acoes:m.acoes.map((x,k)=>k===i?{...x,...p}:x)}));
 const regen=m=>{const k=m.s.regen||0;if(!k)return;const c=k*mod(m.s.a.CON),g=m.dmOn?Math.floor(c/2):c,pv=Math.min(m.s.pvMax,m.pv+g);setM(m.id,()=>({pv,pe:Math.max(0,(m.pe??m.s.pe)-4),...(pv>0?{dmOn:false,final:false,neg:0}:{})}));say(m.nome+" regenera "+g+" PV"+(m.dmOn?" (metade: Desafiando a Morte)":"")+" (−4 PE).")};
 const usar=(m,a)=>{const c=macao(m.s,a),ac=a.tipo==="acerto"||a.tipo==="fisica"||a.tipo==="arma";let t=m.nome+" usa "+a.n+(al?" em "+(al.f.nome||"jogador"):""),aplic=0;
+  const ver=st.danoPub===true,titulo=m.nome+" — "+a.n;let info,pub;
   if(ac){const x=d20v(st.modo),r=x.r,tot=r+c.ac,df=al?mpdados(al.f).def:null,cr=r===20,hit=cr||(r!==1&&df!==null&&tot>df),dg=rolaExpr(c.dado,cr);
    t+=": d20 "+r+x.t+" "+sg(c.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(r===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")";
+   info={titulo,formula:"d20 "+sg(c.ac),total:tot,dado:r};
+   pub={...info,detalhe:"d20: "+r+x.t+(ver?" · Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")":""),dano:ver?dg.t:null};
    if(al&&hit)aplic=dg.t}
   else{const dg=rolaExpr(c.dado,false);t+=": TR de "+a.tr+" CD "+c.cd+" · falha "+dg.t+" "+(a.dano||"")+", sucesso "+Math.floor(dg.t/2)+" ("+dg.txt+")";
+   info={titulo,formula:"TR de "+a.tr,total:dg.t,dado:null};
+   pub={titulo,formula:"TR de "+a.tr,total:ver?dg.t:null,dado:null,detalhe:ver?"Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")":"",dano:ver?dg.t:null};
    if(al){const b=mtr(al.f,a.tr),y=d20m(),tt=y+b,ok=tt>=c.cd;t+=" · "+(al.f.nome||"jogador")+" rola "+a.tr+": d20 "+y+" "+sg(b)+" = "+tt+(ok?" — PASSA (metade)":" — FALHA");aplic=ok?Math.floor(dg.t/2):dg.t}}
   if(al&&aplic>0){if(st.auto){const tp=al.f.pvt||0,rr=aplic-Math.min(tp,aplic),npv=Math.max(0,al.f.pv[0]-rr);danoJ(al.id,aplic);t+=" · aplicado: −"+aplic+" (→ PV "+npv+"/"+al.f.pv[1]+")"+(npv===0?" — CAIU A 0 PV":"")}else t+=" · dano não aplicado automaticamente"}
   if(a.cn)t+=" · Condição: "+a.cn;
   if(c.pe){const rec=m.s.restrito?"est":"pe",rot=m.s.restrito?"Estamina":"PE";t+=" · −"+c.pe+" "+rot;setM(m.id,()=>({[rec]:Math.max(0,(m[rec]??m.s[rec])-c.pe)}))}
-  rol(t)};
+  rol(t,info,pub)};
  const pegar=(m,it)=>setM(m.id,()=>it.kind==="tec"?{acoes:[...(m.acoes||[]),it.data]}:{habs:[...(m.habs||[]),{k:it.k,n:it.n,d:it.d}]});
 const iniciativa=so=>{up({mesa:st.mesa.map(m=>({...m,ini:d20m()+m.s.ini,tmp:Math.max(m.tmp,m.s.guarda)})),...(so?{}:{jog:st.jog.map(j=>({...j,ini:d20m()+mpdados(j.f).ini}))}),turno:null});say("Iniciativa rolada para "+(so?"os inimigos (Guarda Inabalável aplicada). Digite a dos jogadores.":"todos (Guarda Inabalável aplicada)."))};
 const vivo=o=>{const m=st.mesa.find(x=>x.id===o.k);return !m||m.pv>0||m.dmOn};
@@ -176,6 +191,11 @@ const vivo=o=>{const m=st.mesa.find(x=>x.id===o.k);return !m||m.pv>0||m.dmOn};
  const qb=busca.trim().toLowerCase(),vistas=linhas.filter(c=>!qb||[c.nome,c.id,c.papel].some(v=>(v||"").toLowerCase().includes(qb)));
  const souMestre=c=>!!(user&&c&&c.id&&c.mestre===user.uid);
  const campCapa=camps.find(c=>c.id===capaDeId&&souMestre(c));
+ const donoFeed=!!campFeed&&souMestre(atualC);
+ const limparFeed=async()=>{try{if(campFeed)await limparRolagens(campFeed);setRolagens([]);setFeed([]);setErroFeed("")}catch(e){setErroFeed("Não foi possível limpar o feed: "+fbMsg(e))}};
+ const painelRolagens=()=><PainelRolagens itens={historico} erro={erroFeed} podeLimpar={donoFeed||!campFeed} rotuloLimpar={donoFeed?"Limpar feed":"Limpar"} onLimpar={limparFeed}>
+  {campFeed&&<label className="flex items-center gap-2 min-h-[36px] text-xs text-[#f2efe9]"><input type="checkbox" checked={st.danoPub===true} onChange={e=>up({danoPub:e.target.checked})}/> Mostrar dano das criaturas aos jogadores</label>}
+ </PainelRolagens>;
  const capaSalva=mud=>{setCamps(l=>l.map(c=>c.id===capaDeId?{...c,...mud}:c));setCapaDeId("");UI.toast(capaDe(mud)?"Capa salva.":"Capa removida.")};
  // Vale só enquanto a tela do Mestre está aberta: ajusta painel de conta, catálogo, diálogos e avisos, que são componentes compartilhados.
  const TEMA=`body{background:#0b0b0c}
@@ -233,6 +253,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
   {tab==="jog"&&<section className="space-y-3">
    <div className={CARD+" flex flex-wrap items-center justify-between gap-3"}><div className="min-w-0"><h2 className={H2}>Sala da campanha</h2><p className="mt-2 text-xs text-[#9b968e]">{user&&st.camp?"Passe o código aos jogadores. As fichas entram e se atualizam sozinhas.":"Crie ou escolha uma campanha para receber as fichas dos jogadores."}</p></div>
     <div className="flex flex-wrap items-center gap-2">{user&&st.camp?<><span className="text-xl tracking-[0.2em] tabular-nums">{st.camp}</span><button className={BTN} onClick={()=>copiar(st.camp)}>Copiar código</button></>:<button className={PRI} onClick={()=>setContaM(true)}>{user?"Criar campanha":"Entrar na conta"}</button>}</div></div>
+   {campFeed&&painelRolagens()}
    {st.jog.length===0&&<p className="text-center text-[#9b968e] py-6">Nenhum jogador na sala ainda.</p>}
    {st.jog.map(j=>{const f=j.f,p=mpdados(f),ab=ui["j"+j.id],am=malma(f),mo=f.morte||{s:0,f:0},jv=ui["jv"+j.id]??"",pend=(f.votos||[]).map((v,k)=>[v,k]).filter(([v])=>/Aguardando mestre/.test(v)),ST=(k,d)=>setF2(j.id,{[k]:Math.max(0,(f[k]||0)+d)});return <div key={j.id} className={CARD+" space-y-3"+(st.turno===j.id?" outline outline-2 outline-[#b91c1c]":"")}>
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><div className="min-w-0"><b className="block truncate max-w-[14rem]">{f.nome||"Sem nome"}</b><span className="text-xs text-[#9b968e]"><span className="tabular-nums">Nv {p.n}</span> · {f.origem||"—"} · {f.esp}</span></div>
@@ -349,7 +370,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
    <div className="min-w-0 space-y-3">
    <div className="sticky top-[60px] z-20 border border-[#27272a] rounded-[2px] bg-[#121214] p-3 space-y-2">
     <div className="flex flex-wrap items-center gap-2"><b className={"mr-auto text-3xl leading-none tabular-nums "+TITULO}>Rodada {st.rod}</b><button className={BTN+" min-h-[44px]"} disabled={!st.turno} onClick={()=>passo(-1)}>Turno anterior</button><button className={PRI+" min-h-[44px]"} onClick={()=>passo(1)}>{st.turno?"Próximo turno":"Iniciar combate"}</button></div>
-    {rolagens[0]&&<p role="status" className="lg:hidden text-xs break-words">{rolagens[0]}</p>}
+    {historico[0]&&<p role="status" className="lg:hidden text-xs break-words"><b>{historico[0].autor}</b> · {historico[0].titulo}{historico[0].total!=null&&<> · <b className={"tabular-nums "+(historico[0].dado===20?"bg-[#b91c1c] px-1":"")}>{historico[0].total}</b></>}</p>}
    </div>
    <div className={CARD+" !p-0"}>
     <div className="flex flex-wrap items-center gap-2 p-3"><h2 className={H2+" mr-auto"}>Iniciativa</h2><button className={BTN+" min-h-[44px]"} onClick={()=>iniciativa(true)}>Rolar iniciativa das criaturas</button>{st.mesa.some(derrotada)&&<button className={BTN+" min-h-[44px]"} onClick={async()=>await UI.confirm("Remover as criaturas derrotadas?")&&tirar(st.mesa.filter(derrotada).map(m=>m.id))}>Limpar derrotadas</button>}</div>
@@ -408,9 +429,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
    </div>})}
    </div>
    <aside className="min-w-0 space-y-3 lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-84px)] lg:overflow-y-auto">
-    <div className={CARD+" space-y-2 !p-3"}><div className="flex items-center justify-between"><h2 className={H2}>Rolagens</h2><button className={BTN} disabled={!rolagens.length} onClick={()=>setRolagens([])}>Limpar</button></div>
-     {!rolagens.length&&<p className="text-xs text-[#9b968e]">Toque em um ataque para rolar acerto e dano.</p>}
-     <ol aria-live="polite" className="max-h-80 overflow-y-auto text-xs">{rolagens.map((t,i)=><li key={rolagens.length-i} className={"break-words border-t border-[#27272a] py-1.5 "+(i?"text-[#9b968e]":"text-[#f2efe9] font-semibold")}>{t}</li>)}</ol></div>
+    {painelRolagens()}
     <div className={CARD+" space-y-3 !p-3 text-xs"}>
     <div className="flex flex-wrap items-end gap-4 text-xs text-[#9b968e]"><label className={LB}>Alvo dos ataques<select className="min-h-[44px]" value={alvo} onChange={e=>setAlvo(e.target.value)}><option value="">— sem alvo —</option>{st.jog.map(j=><option key={j.id} value={j.id}>{j.f.nome||"Jogador"}</option>)}</select></label>
      <label className={LB}>d20 dos inimigos<select className="min-h-[44px]" value={st.modo} onChange={e=>up({modo:e.target.value})}><option value="n">Normal</option><option value="v">Vantagem</option><option value="d">Desvantagem</option></select></label>
