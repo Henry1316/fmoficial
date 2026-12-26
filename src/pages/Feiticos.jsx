@@ -37,23 +37,76 @@ const EFX={
 "Bônus em Teste de Ataque":["Ação Bônus",["+1|–|–","+2|+1|–","+4|+2|+1","+6|+4|+2","+9|+6|+4","Garantido|+9|+6","2 Garantidos|+12|+10"],"Imediata dura 1 rodada (um golpe só: ×1,5) e não sobe de ação. Duradoura e Sustentada ganham +2 por ação acima de Bônus. Garantido = acerto garantido em um golpe, sem crítico automático."],
 "Alcance Corpo a Corpo":["Ação Bônus",["+3 m|+1,5 m|–","+6 m|+3 m|+1,5 m","+9 m|+4,5 m|+3 m","+12 m|+6 m|+4,5 m","+18 m|+9 m|+7,5 m","Cena|+15 m|+12 m","Global|+19,5 m|+15 m"],"Imediata vale para o próximo golpe. Golpeadores recebem metade. Cena = todo o mapa com linha direta; Global exige bom motivo narrativo."],
 "Alcance a Distância":["Ação Bônus",["+6 m|+3 m|+1,5 m","+9 m|+6 m|+3 m","+12 m|+9 m|+6 m","+15 m|+12 m|+9 m","+21 m|+16,5 m|+12 m","Cena|+21 m|+15 m","Global|Mapa|+18 m"],"Imediata vale para o próximo golpe. Feitiços de dano especiais não recebem."]};
+const FUND_DEF=[
+ {k:"cruel",n:"Feitiço Cruel",d:"1 PE: +2 CD · 2 PE: +4 CD (feitiços com TR)."},
+ {k:"distante",n:"Feitiço Distante",d:"2 PE: dobra alcance à distância (ou corpo a corpo → 9 m)."},
+ {k:"duplicado",n:"Feitiço Duplicado",d:"2×nível PE (nv 0: 1): 2º alvo em dano de alvo único (1x/rodada)."},
+ {k:"expansivo",n:"Feitiço Expansivo",d:"3 PE: área ×1,5 em feitiços de área."},
+ {k:"potente",n:"Feitiço Potente",d:"2 PE: rerrola até Mod. atributo-chave dados de dano (mantém melhores)."},
+ {k:"preciso",n:"Feitiço Preciso",d:"1 PE: +2 acerto · 2 PE: +4 acerto (feitiços com ataque)."},
+ {k:"rapido",n:"Feitiço Rápido",d:"2×nível PE (nv 0: 1): reduz ação em 1 passo (1x/rodada · nv 6+)."}
+];
 const Feiticos=()=>{
-  const maxN=nivel>=17?5:nivel>=13?4:nivel>=9?3:nivel>=5?2:1,cota=2+(f.origem==="Inato"?1:0)+Math.floor(nivel/2)+(nivel>=10?1:0)+(nivel>=20?1:0);
+  const ehET=f.esp==="Especialista em Técnica";
+  const maxN=ehET?(nivel>=15?5:nivel>=11?4:nivel>=7?3:nivel>=4?2:1):(nivel>=17?5:nivel>=13?4:nivel>=9?3:nivel>=5?2:1),cota=2+(f.origem==="Inato"?1:0)+(ehET?nivel-1:Math.floor(nivel/2))+(nivel>=10?1:0)+(nivel>=20?1:0);
   const cd=10+meio+M(f.chave),sb=fm.fs||"bib",cat=fm.fc||"",nl=fm.fl==null?-1:fm.fl,q=(fm.fq||"").toLowerCase(),ft=fm.ft===undefined?({"Clã Gojo":"Ilimitado","Clã Inumaki":"Fala Amaldiçoada","Clã Kamo":"Manipulação Sanguínea (Kamo)","Clã Zenin":"Dez Sombras"}[f.cla]||""):fm.ft,tp=fm.tp||"";
+  const fundApr=Array.isArray(f.fundamentos)?f.fundamentos:[];
+  const dfLim=nivel>=12?3:2;
+  const df=fm.df||{cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false};
+  const setDf=p=>setFm({...fm,df:{...df,...p}});
+  const togFund=k=>{const tem=fundApr.includes(k),nx=tem?fundApr.filter(x=>x!==k):[...fundApr,k];set("fundamentos",nx);if(tem&&df[k])setDf({[k]:k==="cruel"||k==="preciso"?0:false})};
+  const bonCA=sp=>{
+   if(!ehET||!sp||!sp.dano)return 0;
+   const nv=num(sp.nv),m=M(f.chave);
+   const base=nv===1||nv===2?m:nv===3?2*m:nv===4?2*m+nivel:nv===5?2*m+2*nivel:nv===6?3*m+3*nivel:0;
+   if(!base)return 0;
+   return sp.tipo==="alma"?Math.floor(base/2):base;
+  };
+  const danoComCA=(d,ca)=>ca&&d?String(d).trim()+(ca>0?"+":"")+ca:d;
+  const escM=(txt,mult)=>{const m=String(txt||"").match(/(\d+(?:[.,]\d+)?)\s*m/i);if(!m)return null;const v=parseFloat(m[1].replace(",","."))*mult;return String(Math.round(v*10)/10).replace(".",",")+" m"};
   const us=(id,pt)=>set("spells",f.spells.map(x=>x.id===id?{...x,...pt}:x));
   
-  const conj=(sp)=>{const c=num(sp.custo),pk=sp.rec==="Estamina"?"est":"pe",pool=f[pk];
-   if(pool[0]<c){mostrar({nome:sp.n,semD20:true,semTotal:true,total:0,partes:[],tag:(pk==="est"?"ESTAMINA":"PE")+" INSUFICIENTE",linhas:["Você tem "+pool[0]+" e o custo é "+c+". Nada foi gasto."]});return}
-   set(pk,[pool[0]-c,pool[1]]);const ex=["Custo: "+c+" "+(pk==="est"?"Estamina":"PE")];
+  const conj=(sp)=>{
+   const c=num(sp.custo),pk=sp.rec==="Estamina"?"est":"pe",pool=f[pk],nvSp=num(sp.nv);
+   const trmTec=(sp.tipo==="tec"||sp.tipo==="dom")?sp.d.match(/teste de resistência de (\w+)/i):null;
+   const atqTec=(sp.tipo==="tec"||sp.tipo==="dom")&&/teste de ataque|rolagem de (?:Luta|Pontaria)|ataque de técnica/i.test(sp.d);
+   const ehTR=sp.tipo==="tr"||sp.tipo==="area"||!!trmTec;
+   const ehAtq=sp.tipo==="atq"||atqTec;
+   const ehDano=["atq","tr","area","alma"].includes(sp.tipo);
+   const ehAlvoUnico=["atq","tr","alma"].includes(sp.tipo);
+   const dfNotas=[],dfAtivos=[];
+   let extraPE=0,cdBon=0,atqBon=0;
+   if(df.cruel>0&&ehTR&&fundApr.includes("cruel")){const p=df.cruel===2?2:1;extraPE+=p;cdBon=df.cruel===2?4:2;dfNotas.push("Feitiço Cruel (+"+cdBon+" CD · +"+p+" PE)");dfAtivos.push("cruel")}
+   if(df.preciso>0&&ehAtq&&fundApr.includes("preciso")){const p=df.preciso===2?2:1;extraPE+=p;atqBon=df.preciso===2?4:2;dfNotas.push("Feitiço Preciso (+"+atqBon+" acerto · +"+p+" PE)");dfAtivos.push("preciso")}
+   if(df.distante&&fundApr.includes("distante")){extraPE+=2;const d2=escM(sp.alcance,2),cac=/corpo|toque/i.test(sp.alcance||"");dfNotas.push("Feitiço Distante ("+(cac?"9 m":d2?"alcance "+d2:"alcance dobrado")+" · +2 PE)");dfAtivos.push("distante")}
+   if(df.duplicado&&ehAlvoUnico&&fundApr.includes("duplicado")){const p=nvSp===0?1:2*nvSp;extraPE+=p;dfNotas.push("Feitiço Duplicado (2º alvo · +"+p+" PE · 1x/rodada)");dfAtivos.push("duplicado")}
+   if(df.expansivo&&sp.tipo==="area"&&fundApr.includes("expansivo")){extraPE+=3;const a2=escM(sp.area,1.5);dfNotas.push("Feitiço Expansivo ("+(a2?"área "+a2:"área ×1,5")+" · +3 PE)");dfAtivos.push("expansivo")}
+   if(df.potente&&ehDano&&fundApr.includes("potente")){extraPE+=2;const qd=Math.max(1,M(f.chave));dfNotas.push("Feitiço Potente (rerrole até "+qd+" dado(s) de dano · +2 PE)");dfAtivos.push("potente")}
+   if(df.rapido&&fundApr.includes("rapido")&&nivel>=6&&/Completa|Comum/i.test(sp.acao||"")){const p=nvSp===0?1:2*nvSp;extraPE+=p;const ac2=/Completa/i.test(sp.acao||"")?"Ação Completa → Ação Comum":"Ação Comum → Ação Bônus";dfNotas.push("Feitiço Rápido ("+ac2+" · +"+p+" PE · 1x/rodada)");dfAtivos.push("rapido")}
+   if(pk==="pe"){
+    if(f.pe[0]<c+extraPE){mostrar({nome:sp.n,semD20:true,semTotal:true,total:0,partes:[],tag:"PE INSUFICIENTE",linhas:["Você tem "+f.pe[0]+" PE e o custo total é "+(c+extraPE)+(extraPE?" ("+c+" + "+extraPE+" de Fundamentos)":"")+". Nada foi gasto."]});return}
+    set("pe",[f.pe[0]-c-extraPE,f.pe[1]]);
+   }else{
+    if(pool[0]<c){mostrar({nome:sp.n,semD20:true,semTotal:true,total:0,partes:[],tag:"ESTAMINA INSUFICIENTE",linhas:["Você tem "+pool[0]+" e o custo é "+c+". Nada foi gasto."]});return}
+    if(extraPE&&f.pe[0]<extraPE){mostrar({nome:sp.n,semD20:true,semTotal:true,total:0,partes:[],tag:"PE INSUFICIENTE",linhas:["Você tem "+f.pe[0]+" PE e o Domínio dos Fundamentos custa "+extraPE+" PE. Nada foi gasto."]});return}
+    set(pk,[pool[0]-c,pool[1]]);if(extraPE)set("pe",[f.pe[0]-extraPE,f.pe[1]]);
+   }
+   if(dfAtivos.length)setFm({...fm,df:{cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false}});
+   const cdEf=cd+cdBon;
+   const ex=["Custo: "+c+" "+(pk==="est"?"Estamina":"PE")+(extraPE?" + "+extraPE+" PE (Fundamentos)":""),...dfNotas];
    if(sp.tipo==="inv"){const x=parseShiki(sp),jaTem=(f.shiki||[]).filter(y=>y.base===sp.n).length;set("shiki",[...(f.shiki||[]),{...x,base:sp.n,n:sp.n+(jaTem?" ("+(jaTem+1)+")":"")}]);setTab("combate");setFm({...fm,cs:"shiki"});return}
-   if(sp.tipo==="tec"||sp.tipo==="dom"){const dd=[...new Set(sp.d.match(/\d+d\d+(?:\s?[+-]\s?\d+)?/g)||[])].slice(0,4).map(x=>{const r=rd(x.replace(/\s/g,""),false);return x+" → "+r.tot+"  "+r.txt.slice(Math.max(0,r.txt.indexOf("[")))});const trm=sp.d.match(/teste de resistência de (\w+)/i);const ex2=[...ex,...(sp.reg?[sp.reg]:[]),...(trm?["CD "+cd+" — TR de "+trm[1]]:[]),...dd];
-    if(/teste de ataque|rolagem de (?:Luta|Pontaria)|ataque de técnica/i.test(sp.d))atacar("Técnica: "+sp.n,[["Mod. "+f.chave,M(f.chave)],["½ Nível",meio],["Treinamento",B]],null,f.margem,ex2);
+   if(sp.tipo==="tec"||sp.tipo==="dom"){const dd=[...new Set(sp.d.match(/\d+d\d+(?:\s?[+-]\s?\d+)?/g)||[])].slice(0,4).map(x=>{const r=rd(x.replace(/\s/g,""),false);return x+" → "+r.tot+"  "+r.txt.slice(Math.max(0,r.txt.indexOf("[")))});const ex2=[...ex,...(sp.reg?[sp.reg]:[]),...(trmTec?["CD "+cdEf+" — TR de "+trmTec[1]]:[]),...dd];
+    if(atqTec)atacar("Técnica: "+sp.n,[["Mod. "+f.chave,M(f.chave)],["½ Nível",meio],["Treinamento",B],...(atqBon?[["Feitiço Preciso",atqBon]]:[])],null,f.margem,ex2);
     else mostrar({nome:"Técnica: "+sp.n,semD20:true,semTotal:true,total:0,partes:[],linhas:ex2.length>1?ex2:[...ex2,"Efeito aplicado. Veja a descrição."]});return}
-   if(sp.tipo==="atq")atacar("Feitiço: "+sp.n,[["Mod. "+f.chave,M(f.chave)],["½ Nível",meio],["Treinamento",B]],sp.dano,f.margem,ex);
-   else if(sp.tipo==="tr"||sp.tipo==="area"){const r=rd(sp.dano,false);mostrar({nome:"Feitiço: "+sp.n,semD20:true,total:r.tot,partes:[],linhas:[...ex,"CD "+cd+" — TR de "+(sp.tr||"Fortitude")+": "+(sp.nv===0?"sucesso anula o dano":"sucesso reduz o dano à metade"),r.txt]})}
+   const ca=["atq","tr","area","alma"].includes(sp.tipo)?bonCA(sp):0;
+   const exCA=ca?[...ex,"Conjuração Aprimorada: "+(ca>0?"+":"")+ca+(sp.tipo==="alma"?" (metade por Dano na Alma)":"")]:ex;
+   if(sp.tipo==="atq")atacar("Feitiço: "+sp.n,[["Mod. "+f.chave,M(f.chave)],["½ Nível",meio],["Treinamento",B],...(atqBon?[["Feitiço Preciso",atqBon]]:[])],danoComCA(sp.dano,ca),f.margem,exCA);
+   else if(sp.tipo==="tr"||sp.tipo==="area"){const r=rd(danoComCA(sp.dano,ca),false);mostrar({nome:"Feitiço: "+sp.n,semD20:true,total:r.tot,partes:[],linhas:[...exCA,"CD "+cdEf+" — TR de "+(sp.tr||"Fortitude")+": "+(sp.nv===0?"sucesso anula o dano":"sucesso reduz o dano à metade"),r.txt]})}
+   else if(sp.tipo==="alma"&&sp.dano){const r=rd(danoComCA(sp.dano,ca),false);mostrar({nome:"Dano na Alma: "+sp.n,semD20:true,total:r.tot,partes:[],linhas:[...exCA,"Ignora PV temporários e RD; reduz vida máxima, atual e Integridade.",r.txt]})}
    else if(sp.tipo==="cura"){const r=rd(sp.dano,false);mostrar({nome:"Cura: "+sp.n,semD20:true,total:r.tot,partes:[],linhas:[...ex,"Recupera "+r.tot+" PV (sem Energia Reversa, vira PV temporários)",r.txt]})}
-   else mostrar({nome:"Feitiço: "+sp.n,semD20:true,semTotal:true,total:0,partes:[],linhas:[...ex,sp.d||"Efeito aplicado.","CD "+cd+" (se exigir TR)"]})};
+   else mostrar({nome:"Feitiço: "+sp.n,semD20:true,semTotal:true,total:0,partes:[],linhas:[...ex,sp.d||"Efeito aplicado.","CD "+cdEf+" (se exigir TR)"]})};
   const Linha=(b,mine)=>{const cl=classeDe(b),rt=b.rec==="Estamina"?"EST":"PE",pas=b.tipo==="passiva",nvT=b.tipo==="inv"?(b.grau||"Invocação"):b.tipo==="dom"?"Expansão":b.nv===6?"Técnica Máxima":"Nível "+(FEIT[b.nv]?FEIT[b.nv][0]:b.nv);
+   const ca=["atq","tr","area","alma"].includes(b.tipo)?bonCA(b):0;
    const info=[["Conjuração",b.acao],["Alcance",b.alcance],["Alvo",b.alvo],["Duração",b.dur],["Área",b.area],["Observação",b.reg]].filter(x=>x[1]);
    return <details key={b.id} className="group bg-fm-sf border border-fm-lin rounded-xl">
    <summary className="cursor-pointer flex items-center justify-between gap-2 p-3 min-h-[44px] list-none">
@@ -67,6 +120,7 @@ const Feiticos=()=>{
      {b.tec&&<span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px]">{b.tec}</span>}
      <span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px] tabular-nums">{nvT}</span>
      <span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px]">{TIPOT[b.tipo]||b.c}</span>
+     {ca!==0&&<span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px] text-fm-acc2 tabular-nums">Conj. Aprimorada {ca>0?"+":""}{ca}</span>}
     </div>
     {info.length>0&&<dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs bg-fm-sf2 rounded-lg p-3">{info.map(([a,v])=><div key={a}><dt className="inline text-gray-500">{a}: </dt><dd className="inline text-gray-200">{v}</dd></div>)}</dl>}
     <p className="leading-relaxed whitespace-pre-line">{b.d}</p>
@@ -77,7 +131,7 @@ const Feiticos=()=>{
       <label className={LB}>Recurso<select className="w-full" value={b.rec||"PE"} onChange={e=>us(b.id,{rec:e.target.value})}><option>PE</option><option>Estamina</option></select></label>
       <label className={LB}>Conjuração<input className="w-full" value={b.acao||""} onChange={e=>us(b.id,{acao:e.target.value})}/></label>
       <label className={LB}>Alcance<input className="w-full tabular-nums" value={b.alcance||""} onChange={e=>us(b.id,{alcance:e.target.value})}/></label>
-      {(b.tipo==="tr"||b.tipo==="atq"||b.tipo==="area"||b.tipo==="cura")&&<label className={LB}>Dano/Efeito<input className="w-full tabular-nums" value={b.dano||""} onChange={e=>us(b.id,{dano:e.target.value})}/></label>}
+      {(b.tipo==="tr"||b.tipo==="atq"||b.tipo==="area"||b.tipo==="alma"||b.tipo==="cura")&&<label className={LB}>Dano/Efeito<input className="w-full tabular-nums" value={b.dano||""} onChange={e=>us(b.id,{dano:e.target.value})}/></label>}
      </div>
      <label className={LB}>Descrição<textarea className="w-full bg-fm-sf2 border border-fm-lin rounded-lg p-2 text-sm" rows="3" value={b.d||""} onChange={e=>us(b.id,{d:e.target.value})}/></label>
      <button className="text-red-300 min-h-[44px]" onClick={()=>set("spells",f.spells.filter(x=>x.id!==b.id))}>Remover</button></div>}
@@ -87,12 +141,43 @@ const Feiticos=()=>{
   const meus=f.spells.filter(b=>(!fm.ft||b.tec===fm.ft)&&tpOk(b)&&(nl<0||b.nv===nl)&&(!q||b.n.toLowerCase().includes(q))).sort((a,b)=>a.nv-b.nv);
   const Chip=(on,t,fn)=><button key={t} onClick={fn} className={"px-3 min-h-[36px] rounded-full text-xs transition-colors "+(on?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-300 hover:bg-fm-lin")}>{t}</button>;
   const nvv=nf?num(nf.nv):0;
+  const dfQtAtivos=Object.values(df).filter(Boolean).length;
   return <div className="space-y-4">
    <div className="grid grid-cols-2 gap-1 p-1 bg-fm-sf border border-fm-lin rounded-full">{[["bib","Biblioteca"],["meus","Meus Feitiços ("+f.spells.length+")"]].map(([k,n])=><button key={k} onClick={()=>setFm({...fm,fs:k})} className={"min-h-[44px] rounded-full text-sm font-semibold transition-colors "+(sb===k?"bg-fm-acc text-white":"text-gray-300 hover:bg-fm-sf2")}>{n}</button>)}</div>
    <div className="flex flex-wrap items-end justify-between gap-3">
-    <label className={LB+" text-sm text-gray-300"}>Atributo-chave <select className="min-h-[44px]" value={f.chave} onChange={e=>set("chave",e.target.value)}>{ATTRS.map(([k])=><option key={k}>{k}</option>)}</select><span className="text-xs text-gray-500 tabular-nums">Cota base: {f.spells.length}/{cota} · níveis liberados 0–{maxN}</span></label>
+    <label className={LB+" text-sm text-gray-300"}>Atributo-chave <select className="min-h-[44px]" value={f.chave} onChange={e=>set("chave",e.target.value)}>{ATTRS.map(([k])=><option key={k}>{k}</option>)}</select><span className="text-xs text-gray-500 tabular-nums">Cota base: {f.spells.length}/{cota} · níveis liberados 0–{maxN}{ehET?" · Conj. Aprimorada ativa":""}</span></label>
     <div className="flex items-center gap-2"><span className="text-xs text-gray-400 font-bold">CD DE FEITIÇOS</span><span className="rounded-lg bg-fm-sf2 px-3 py-2 font-bold tabular-nums">{cd}</span><button className={BTN+" min-h-[44px]"} onClick={()=>setNf(nf?null:{classe:"Técnica Inata",n:"",nv:1,tipo:"tr",tr:"Fortitude",d:"",acao:"Ação Comum",dur:"Instantânea",...defFe(1,"tr")})}>{nf?"Cancelar":"Novo Feitiço"}</button></div>
    </div>
+   {(ehET||fundApr.length>0)&&<details className={CARD+" p-3 text-xs"} open={dfQtAtivos>0?true:undefined}>
+    <summary className="cursor-pointer min-h-[36px] flex items-center justify-between gap-2 font-semibold text-sm">
+     <span>Domínio dos Fundamentos <span className="text-xs font-normal text-gray-400 tabular-nums">({fundApr.length}/{ehET?dfLim:fundApr.length} aprendidos)</span></span>
+     {dfQtAtivos>0&&<span className="px-2 py-0.5 rounded-full bg-fm-acc text-white text-[11px] tabular-nums">{dfQtAtivos} ativo(s)</span>}
+    </summary>
+    <div className="mt-3 space-y-3">
+     {fundApr.length>0&&<div className="space-y-2">
+      <div className="text-[11px] text-gray-400 font-semibold">Aplicar no próximo "Usar":</div>
+      <div className="flex flex-wrap gap-1.5">
+       {fundApr.includes("cruel")&&<>{Chip(df.cruel===1,"Cruel +2 CD (1 PE)",()=>setDf({cruel:df.cruel===1?0:1}))}{Chip(df.cruel===2,"Cruel +4 CD (2 PE)",()=>setDf({cruel:df.cruel===2?0:2}))}</>}
+       {fundApr.includes("preciso")&&<>{Chip(df.preciso===1,"Preciso +2 acerto (1 PE)",()=>setDf({preciso:df.preciso===1?0:1}))}{Chip(df.preciso===2,"Preciso +4 acerto (2 PE)",()=>setDf({preciso:df.preciso===2?0:2}))}</>}
+       {fundApr.includes("distante")&&Chip(df.distante,"Distante (2 PE)",()=>setDf({distante:!df.distante}))}
+       {fundApr.includes("duplicado")&&Chip(df.duplicado,"Duplicado (2×nv PE)",()=>setDf({duplicado:!df.duplicado}))}
+       {fundApr.includes("expansivo")&&Chip(df.expansivo,"Expansivo ×1,5 (3 PE)",()=>setDf({expansivo:!df.expansivo}))}
+       {fundApr.includes("potente")&&Chip(df.potente,"Potente (2 PE)",()=>setDf({potente:!df.potente}))}
+       {fundApr.includes("rapido")&&nivel>=6&&Chip(df.rapido,"Rápido (2×nv PE)",()=>setDf({rapido:!df.rapido}))}
+       {dfQtAtivos>0&&<button className="px-2 min-h-[36px] text-gray-400 hover:text-white" onClick={()=>setDf({cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false})}>Limpar</button>}
+      </div>
+     </div>}
+     <details>
+      <summary className="cursor-pointer min-h-[36px] flex items-center text-gray-400">Escolher Mudanças de Fundamento aprendidas (p. 78–79)</summary>
+      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+       {FUND_DEF.map(x=>{const bloq=x.k==="rapido"&&nivel<6&&!fundApr.includes(x.k);return <label key={x.k} className={"flex items-start gap-2 p-2 rounded-lg bg-fm-sf2 "+(bloq?"opacity-50":"")}>
+        <input type="checkbox" style={{minWidth:"auto"}} className="mt-0.5" disabled={bloq} checked={fundApr.includes(x.k)} onChange={()=>togFund(x.k)}/>
+        <span><b className="text-gray-200">{x.n}</b><span className="block text-[11px] text-gray-400">{x.d}</span></span>
+       </label>})}
+      </div>
+     </details>
+    </div>
+   </details>}
    {nf&&<section className={CARD+" space-y-3 p-4"}>
     <b>Novo Feitiço</b>
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs text-gray-400">
