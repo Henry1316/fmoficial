@@ -134,15 +134,16 @@ const setJ=(id,fn)=>up({jog:st.jog.map(j=>j.id===id?{...j,...fn(j)}:j)});
   rol(m.nome+" ataca"+(al?" "+(al.f.nome||"jogador"):"")+": d20 "+a+" "+sg(m.s.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(a===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" ("+dg.txt+")",info,{...info,detalhe:"d20: "+a+(ver?" · Dano "+dg.t+" ("+dg.txt+")":""),dano:ver?dg.t:null})};
 const teste=(m,nome,b)=>{const x=d20v(st.modo);rol(m.nome+" — "+nome+": d20 "+x.r+x.t+" "+sg(b)+" = "+(x.r+b),{titulo:m.nome+" — "+nome,formula:"d20 "+sg(b),total:x.r+b,dado:x.r})};
  const setA=(m,i,p)=>setM(m.id,()=>({acoes:m.acoes.map((x,k)=>k===i?{...x,...p}:x)}));
+ const dadoAcao=(s,a,c)=>(a.dadoManual||"").trim()||c.dado;
 const regen=m=>{const k=m.s.regen||0;if(!k)return;const c=k*mod(m.s.a.CON),g=m.dmOn?Math.floor(c/2):c,pv=Math.min(m.s.pvMax,m.pv+g);setM(m.id,()=>({pv,pe:Math.max(0,(m.pe??m.s.pe)-4),...(pv>0?{dmOn:false,final:false,neg:0}:{})}));say(m.nome+" regenera "+g+" PV"+(m.dmOn?" (metade: Desafiando a Morte)":"")+" (−4 PE).")};
-const usar=(m,a)=>{const c=macao(m.s,a),ac=a.tipo==="acerto"||a.tipo==="fisica"||a.tipo==="arma";let t=m.nome+" usa "+a.n+(al?" em "+(al.f.nome||"jogador"):""),aplic=0;
+const usar=(m,a)=>{const c=macao(m.s,a),dadoEf=dadoAcao(m.s,a,c),ac=a.tipo==="acerto"||a.tipo==="fisica"||a.tipo==="arma";let t=m.nome+" usa "+a.n+(al?" em "+(al.f.nome||"jogador"):""),aplic=0;
   const ver=st.danoPub===true,titulo=m.nome+" — "+a.n;let info,pub;
-  if(ac){const x=d20v(st.modo),r=x.r,tot=r+c.ac,df=al?mpdados(al.f).def:null,cr=r===20,hit=cr||(r!==1&&df!==null&&tot>df),dg=rolaExpr(c.dado,cr);
+  if(ac){const x=d20v(st.modo),r=x.r,tot=r+c.ac,df=al?mpdados(al.f).def:null,cr=r===20,hit=cr||(r!==1&&df!==null&&tot>df),dg=rolaExpr(dadoEf,cr);
    t+=": d20 "+r+x.t+" "+sg(c.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(r===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")";
    info={titulo,formula:"d20 "+sg(c.ac),total:tot,dado:r};
    pub={...info,detalhe:"d20: "+r+x.t+(ver?" · Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")":""),dano:ver?dg.t:null};
    if(al&&hit)aplic=dg.t}
-  else{const dg=rolaExpr(c.dado,false);t+=": TR de "+a.tr+" CD "+c.cd+" · falha "+dg.t+" "+(a.dano||"")+", sucesso "+Math.floor(dg.t/2)+" ("+dg.txt+")";
+  else{const dg=rolaExpr(dadoEf,false);t+=": TR de "+a.tr+" CD "+c.cd+" · falha "+dg.t+" "+(a.dano||"")+", sucesso "+Math.floor(dg.t/2)+" ("+dg.txt+")";
    info={titulo,formula:"TR de "+a.tr,total:dg.t,dado:null};
    pub={titulo,formula:"TR de "+a.tr,total:ver?dg.t:null,dado:null,detalhe:ver?"Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")":"",dano:ver?dg.t:null};
    if(al){const b=mtr(al.f,a.tr),y=d20m(),tt=y+b,ok=tt>=c.cd;t+=" · "+(al.f.nome||"jogador")+" rola "+a.tr+": d20 "+y+" "+sg(b)+" = "+tt+(ok?" — PASSA (metade)":" — FALHA");aplic=ok?Math.floor(dg.t/2):dg.t}}
@@ -409,11 +410,12 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
       <button className={PRI+" min-h-[44px]"} onClick={()=>U("cat"+m.id,!ui["cat"+m.id])}>{ui["cat"+m.id]?"Fechar catálogo":"+ Adicionar do catálogo"}</button>
       <button className={BTN+" min-h-[44px]"} onClick={()=>setM(m.id,()=>({acoes:mdefault(s)}))}>Preencher técnicas básicas</button></div>
      {ui["cat"+m.id]&&<Catalogo onPick={it=>pegar(m,it)}/>}
-     {(m.acoes||[]).map((a,i)=>{const c=macao(s,a),lv=MCONDLV[a.cn]||0;return <div key={i} className={"flex flex-wrap items-center gap-2 text-xs bg-[#0b0b0c] rounded-[2px] p-3"}>
+     {(m.acoes||[]).map((a,i)=>{const c=macao(s,a),dadoEf=dadoAcao(s,a,c),lv=MCONDLV[a.cn]||0;return <div key={i} className={"flex flex-wrap items-center gap-2 text-xs bg-[#0b0b0c] rounded-[2px] p-3"}>
       <button className={PRI+" min-h-[44px]"} onClick={()=>usar(m,a)}>Usar</button><input aria-label="Nome da ação" className="font-bold w-44 min-h-[44px]" value={a.n} onChange={e=>setA(m,i,{n:e.target.value})}/>{a.d&&<span className="w-full text-[10px] text-[#9b968e] order-last">{a.d}</span>}
       <select aria-label="Tipo" value={a.tipo} onChange={e=>setA(m,i,{tipo:e.target.value,tr:e.target.value.startsWith("tr")?(a.tr||"Fortitude"):undefined})}>{Object.entries(MTIPO).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select>
       {a.tr&&<select aria-label="Teste de resistência" value={a.tr} onChange={e=>setA(m,i,{tr:e.target.value})}>{MTRS.map(([n])=><option key={n}>{n}</option>)}</select>}
-      <span className="text-[#9b968e] tabular-nums">{c.alc} · {a.tipo==="trind"||a.tipo==="trarea"?"CD "+c.cd:"Acerto "+sg(c.ac)} · <b className="text-[#f2efe9]">{c.dado}</b>{c.pe>0&&" · "+c.pe+" PE"}{a.max&&" · recarga 4, ignora RD"}</span>
+      <span className="text-[#9b968e] tabular-nums">{c.alc} · {a.tipo==="trind"||a.tipo==="trarea"?"CD "+c.cd:"Acerto "+sg(c.ac)} · <b className="text-[#f2efe9]">{dadoEf}</b>{a.dadoManual?" (manual)":""}{c.pe>0&&" · "+c.pe+" PE"}{a.max&&" · recarga 4, ignora RD"}</span>
+      <input aria-label="Dano do ataque (opcional)" className="w-24 tabular-nums" placeholder={c.dado} title="Dano manual (ex.: 2d6+4). Deixe vazio para automático." value={a.dadoManual||""} onChange={e=>setA(m,i,{dadoManual:e.target.value})}/>
       <input aria-label="Tipo de dano" className="w-28" placeholder="tipo de dano" value={a.dano||""} onChange={e=>setA(m,i,{dano:e.target.value})}/>
       <details className="w-full text-[#9b968e]"><summary className="cursor-pointer min-h-[36px] flex items-center text-[#f2efe9]">ajustes: condição, versatilidade, bônus</summary><div className="flex flex-wrap items-center gap-2 mt-1"><select aria-label="Condição" value={a.cn||""} onChange={e=>setA(m,i,{cn:e.target.value})}><option value="">Sem condição</option>{Object.entries(MCONDS).filter(([l])=>+l<=s.bt-1).map(([l,arr])=><optgroup key={l} label={["","Fraca","Média","Forte","Extrema"][l]}>{arr.map(x=><option key={x} value={x}>{x}</option>)}</optgroup>)}</select>
       <select aria-label="Versatilidade" value={a.vs||""} onChange={e=>setA(m,i,{vs:e.target.value})}><option value="">Sem versatilidade (+1 ação)</option>{MVS.map(x=><option key={x}>{x}</option>)}</select>
