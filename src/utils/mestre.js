@@ -1,4 +1,4 @@
-import {MBEST,MPAT,MREG,MSUBT,MFR,MCAR,MPRE,MCONDLV,MALC,MPECOND,MTRS,MARQ,MCAP,MTAMS,MATEN} from '../data/mestre.js';
+import {MBEST,MPAT,MREG,MSUBT,MFR,MCAR,MPRE,MCONDLV,MALC,MPECOND,MTRS,MARQ,MCAP,MTAMS,MATEN,mquota,MCAT} from '../data/mestre.js';
 import {num,bt,mod} from './calc.js';
 
 export function mfix(f){if(MBEST[f.pat][f.nd])return f;for(const p of MPAT)if(MBEST[p][f.nd])return {...f,pat:p};return f}
@@ -12,9 +12,43 @@ export function morigem(s,f){const t=[],bt=s.bt,sp=f.ori==="Espírito Amaldiçoa
  else{t.push("Treinamento Evidente: +"+bt+" perícias dominadas.","Frutos da Experiência: "+f.fr+(f.fr===MFR[1]?" (+"+Math.floor(s.nd/4)+")":"")+".")}
  t.push("Características recomendadas: "+MCAR[s.pat]+".");
  return {...s,ori:f.ori,sub:f.sub,pe,est,restrito,recLabel:restrito?"Estamina":"PE",recMax:restrito?est:pe,regen,traits:t}}
-export function mdefault(s){const so=s.ori==="Feiticeiro Jujutsu"||s.ori==="Usuário de Maldição",nao=s.ori==="Não-Feiticeiro",ids=nao?["arma","golpe"]:so?["arma","rajada","impacto","explosao"]:["golpe","rajada","impacto","explosao"];
- const L=ids.slice(0,Math.max(1,Math.min(s.acoes,ids.length))).map(i=>({...MPRE[i]}));
- if(!nao&&((s.pat==="Desafio"&&s.nd>=15)||(s.pat==="Calamidade"&&s.nd>=10)))L.push({...MPRE.maxima});return L}
+// Ações que faltam para fechar a cota (comuns e bônus). Conta como o cartão da mesa conta.
+export function mdefault(s,atuais=[]){const q=mquota(s),nao=s.ori==="Não-Feiticeiro",so=s.ori==="Feiticeiro Jujutsu"||s.ori==="Usuário de Maldição",fisico=s.ch==="FOR"||s.ch==="DES";
+ const ids=(nao?["arma","golpe"]:fisico?[so?"arma":"golpe","impacto","rajada","explosao"]:["rajada","explosao","impacto",so?"arma":"golpe"]).filter(i=>MPRE[i]);
+ let com=q.com-atuais.reduce((t,a)=>t+(a.rap?0:1)+(a.vs?1:0),0),rap=q.rap-atuais.filter(a=>a.rap).length;
+ const nomes=new Set(atuais.map(a=>a.n)),L=[];
+ const nova=(id,bonus)=>{const b=MPRE[id];let n=b.n;for(let k=2;nomes.has(n);k++)n=b.n+" "+k;nomes.add(n);
+  const a={...b,n};if(bonus)a.rap=true;L.push(a)};
+ const max=!nao&&MPRE.maxima&&((s.pat==="Desafio"&&s.nd>=15)||(s.pat==="Calamidade"&&s.nd>=10))&&!atuais.some(a=>a.max);
+ if(max&&com>0){nova("maxima");com--}
+ for(let i=0;ids.length&&i<com;i++)nova(ids[i%ids.length]);
+ const leves=ids.filter(i=>MPRE[i].tipo!=="trarea"),pool=leves.length?leves:ids;
+ for(let i=0;pool.length&&i<rap;i++)nova(pool[i%pool.length],true);
+ return L}
+// Ordem de escolha por arquétipo. Só entra sozinho o que está nestas listas; o resto do catálogo fica para escolha manual.
+const MAUTO={
+ car:{Lutador:["Ímpeto Gradual","Fluxo","Pavio Curto","Ignorar Terreno Difícil","Marca"],Velocista:["Ímpeto Gradual","Deslocamento Aéreo","Ignorar Terreno Difícil","Fluxo","Marca"],Conjurador:["Aura","Demolição","Marca","Rastro Amaldiçoado","Ímpeto Gradual"],Manipulador:["Aura","Marca","Rastro Amaldiçoado","Terreno Favorito","Ímpeto Gradual"],resto:["Terreno Favorito","Ignorar Terreno Difícil","Pavio Curto","Fluxo"]},
+ dot:{Lutador:["Aparar Ataque","Atração em Combate","Destruindo Tudo","Fúria Berserker","Bela Tentativa","Última Investida"],Velocista:["Sentidos Atentos","Assumir Postura","Aparar Ataque","Reação Necessária","Bela Tentativa"],Conjurador:["Domínio dos Fundamentos","Explosão em Cadeia","Sentidos Afiados","Estudo Amaldiçoado","Membro Fantasma"],Manipulador:["Domínio dos Fundamentos","Presença Aterrorizante","Posicionamento Ameaçador","Sentidos Afiados","Voto Malevolente"],resto:["Mente e Corpo em Equilíbrio","Abençoado pela Sorte","Sentidos Atentos","Última Investida","Posicionamento Ameaçador","Aparar Ataque","Reação Necessária","Explosão em Cadeia","Purificação da Alma","Atração em Combate"]},
+ trn:{Lutador:["Luta","Resistência","Potencial Físico","Manejo de Arma"],Velocista:["Agilidade","Luta","Potencial Físico","Manejo de Arma"],Conjurador:["Energia","Compreensão","Barreira","Inteligência"],Manipulador:["Presença","Energia","Vontade","Compreensão"],resto:["Resistência","Agilidade","Vontade","Inteligência","Perícia","Presença","Luta","Manejo de Arma"]}};
+// Pré-requisitos lidos das descrições do catálogo.
+const energia=s=>s.ori!=="Não-Feiticeiro",MREQ={"Aura":energia,"Rastro Amaldiçoado":energia,"Deslocamento Aéreo":energia,
+ "Domínio dos Fundamentos":energia,"Estudo Amaldiçoado":s=>energia(s)&&s.nd>=10,"Voto Malevolente":s=>energia(s)&&s.nd>=8,
+ "Membro Fantasma":s=>s.nd>=10&&(s.pat==="Desafio"||s.pat==="Calamidade"),"Presença Aterrorizante":s=>s.pat==="Calamidade"&&s.nd>=13,
+ "Reação Necessária":s=>energia(s)||s.restrito,"Energia":energia,"Compreensão":energia,"Barreira":energia,"Potencial Físico":s=>!!s.restrito};
+// Completa características, dotes e treinamentos até a cota.
+export function mhabs(s,atuais=[]){const q=mquota(s),nomes=new Set(atuais.map(h=>h.n)),L=[];
+ for(const [k,max,conta] of [["car",q.car,["car","esp"]],["dot",q.dot,["dot"]],["trn",q.trn,["trn"]]]){
+  let falta=max-atuais.filter(h=>conta.includes(h.k)).length;
+  for(const nome of [...(MAUTO[k][s.arq]||[]),...MAUTO[k].resto]){if(falta<=0)break;
+   const it=MCAT[k].find(x=>x[0]===nome);if(!it||nomes.has(nome)||(MREQ[nome]&&!MREQ[nome](s)))continue;
+   L.push({k,n:it[0],d:(it[2]?it[2]+" · ":"")+it[1]});nomes.add(nome);falta--}}
+ return L}
+// Vida temp. por ataque sugerida (critério provisório, não vem das regras do projeto).
+export const mvta=s=>s.pat==="Calamidade"?2*s.bt:s.pat==="Desafio"?s.bt:0;
+// Só acrescenta: não altera nome, imagem, notas, nem ações e habilidades já existentes.
+export function mpreencher(m){const acoes=m.acoes||[],habs=m.habs||[];
+ return {acoes:[...acoes,...mdefault(m.s,acoes)],habs:[...habs,...mhabs(m.s,habs)],vta:m.vta||mvta(m.s)}}
+
 export function macao(s,a){const B=MBEST[s.pat],mn=Math.min(...Object.keys(B).map(Number)),lv=a.cn&&MCONDLV[a.cn]||0,pg=lv>0&&a.pe;
  let nd=s.nd-(a.tipo==="trind"?1:0)-(lv&&!pg?lv:0),falta=0;if(nd<mn){falta=mn-nd;nd=mn}
  const m=/(\d+)d(\d+)\+(\d+)/.exec(B[nd].dado)||[0,0,0,0];let n=+m[1],f=+m[2],z=+m[3]-(falta&&s.pat==="Calamidade"?4*falta:0);
@@ -24,6 +58,7 @@ export function macao(s,a){const B=MBEST[s.pat],mn=Math.min(...Object.keys(B).ma
  if(a.cac&&a.tipo!=="fisica"&&a.tipo!=="arma"){n=Math.max(0,n-k);ac+=2*k;cd+=k}
  if(a.max)n+=s.pat==="Calamidade"?7:5;
  if(a.vs==="Aumento de Dano")z+=4*s.bt;if(a.vs==="Aumento de Precisão")ac+=2;if(a.vs==="Potencialização de Dificuldade")cd+=2;
+ n=Math.max(1,n);f=f||4;
  return {dado:n+"d"+f+"+"+Math.max(0,z),ac,cd,pe:(pg?MPECOND[lv]:0)+(a.max?20:0),alc:cac?"Corpo a corpo":"até "+MALC[s.bt][0]+" m"+(a.tipo==="trarea"?" · área "+MALC[s.bt][1]+" m":"")}}
 
 export const muid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);

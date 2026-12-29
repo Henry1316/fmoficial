@@ -4,7 +4,7 @@ import {db,fbAtivo,fbMsg} from '../lib/firebase.js';
 import {useAuth} from '../hooks/useAuth.js';
 import {carregarMesa,salvar,load,MKEY} from '../utils/storage.js';
 import {MFR,MPAT,PREC,PDIF,MGR,mnome,MBEST,MORI,MSUBS,MARQ,MNOM,MTEMAS,MPRIM,MSOBR,MTRS,MMOD,MTIPOS,MPATI,MDIFS,MTAMS,MTIPO,MKL,mquota,mgrau,MCONDLV,MCONDS,MVS} from '../data/mestre.js';
-import {muid,d20v,d20m,mpdados,rolaExpr,macao,mtr,malma,morigem,mgerar,mdefault,mfix,MR} from '../utils/mestre.js';
+import {muid,d20v,d20m,mpdados,rolaExpr,macao,mtr,malma,morigem,mgerar,mdefault,mpreencher,mfix,MR} from '../utils/mestre.js';
 import {UI} from '../components/UI.jsx';
 import {num,sg,mod} from '../utils/calc.js';
 import {ContaPainel} from '../components/ContaPainel.jsx';
@@ -13,8 +13,7 @@ import {DB} from '../data/index.js';
 import {FichaMestreModal} from '../components/FichaMestreModal.jsx';
 import {Catalogo} from '../components/Catalogo.jsx';
 import {BTN as BOTAO,BTN_PRIMARIO,CORPO,TITULO} from '../components/estilo.js';
-import {capaDe,salvarCapaCampanha,registrarRolagem,ouvirRolagens,limparRolagens} from '../services/fichasService.js';
-import {PainelRolagens} from '../components/FeedRolagens.jsx';
+import {capaDe,salvarCapaCampanha,ouvirRolagens} from '../services/fichasService.js';
 
 const CAPA_LARGURA=800,CAPA_LIMITE=400*1024;
 
@@ -122,35 +121,31 @@ const setJ=(id,fn)=>up({jog:st.jog.map(j=>j.id===id?{...j,...fn(j)}:j)});
  const danoLote=(ids,v,rd)=>{if(!ids.length||!v)return;up({mesa:st.mesa.map(m=>ids.includes(m.id)?{...m,...calcDano(m,v,rd)}:m)});say("Dano "+v+(rd?" (com RD)":" (direto)")+" em "+ids.length+" inimigo(s).")};
  const curaM=(m,v)=>{const k=m.dmOn?Math.floor(v/2):v,pv=Math.min(m.s.pvMax,m.pv+k);setM(m.id,()=>({pv,...(pv>0?{dmOn:false,final:false,neg:0}:{})}))};
  const testeDM=m=>{const cd=25+Math.floor((m.neg||0)/50),x=d20v(st.modo),b=m.s.tr.Fortitude,tot=x.r+b,ok=tot>=cd;setM(m.id,()=>({final:!ok}));rol(m.nome+" — Desafiando a Morte: Fortitude d20 "+x.r+x.t+" "+sg(b)+" = "+tot+" vs CD "+cd+(ok?" — resiste e continua lutando":" — FALHA: pode ser finalizada com uma ação completa"),{titulo:m.nome+" — Desafiando a Morte",formula:"d20 "+sg(b),total:tot,dado:x.r})};
- // "info" alimenta o painel do Mestre com o texto completo. "pub" é o que os jogadores podem ver; sem ele, nada é enviado.
- const rol=(t,info,pub)=>{say(t);const id=muid()+"-"+Date.now().toString(36),envia=!!(campFeed&&pub);
-  setRolagens(l=>[{...info,id,camp:campFeed,autor:"Mestre",detalhe:t,criadoEm:Date.now(),visibilidade:!campFeed?"":!envia?"só você":pub.dano==null?"jogadores sem o dano":"jogadores com o dano"},...l].slice(0,25));
-  if(envia)try{registrarRolagem(campFeed,{...pub,uid:user.uid,autor:"Mestre",origem:"mestre",ref:id}).catch(()=>{})}catch(e){}};
- const refsLocais=new Set(rolagens.map(r=>r.id));
- const historico=[...rolagens.filter(r=>r.camp===campFeed),...feed.filter(r=>!refsLocais.has(r.ref))].sort((a,b)=>b.criadoEm-a.criadoEm).slice(0,25);
+ // Rolagens do Mestre existem só neste estado local: nada é gravado no Firestore.
+ const rol=(t,info)=>{say(t);setRolagens(l=>[{...info,id:muid()+"-"+Date.now().toString(36),detalhe:t,criadoEm:Date.now()},...l].slice(0,25))};
+ // Feed somente leitura. Ignora rolagens do Mestre gravadas por versões anteriores.
+ const feedJog=feed.filter(r=>r.origem!=="mestre");
  const al=st.jog.find(j=>j.id===alvo);
  const atacar=m=>{const a=d20m(),tot=a+m.s.ac,df=al?mpdados(al.f).def:null,cr=a===20,hit=a===20||(a!==1&&df!==null&&tot>df),dg=rolaExpr(m.s.dado,cr);
-  const info={titulo:m.nome+" — Ataque",formula:"d20 "+sg(m.s.ac),total:tot,dado:a},ver=st.danoPub===true;
-  rol(m.nome+" ataca"+(al?" "+(al.f.nome||"jogador"):"")+": d20 "+a+" "+sg(m.s.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(a===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" ("+dg.txt+")",info,{...info,detalhe:"d20: "+a+(ver?" · Dano "+dg.t+" ("+dg.txt+")":""),dano:ver?dg.t:null})};
+  const info={titulo:m.nome+" — Ataque",formula:"d20 "+sg(m.s.ac),total:tot,dado:a};
+  rol(m.nome+" ataca"+(al?" "+(al.f.nome||"jogador"):"")+": d20 "+a+" "+sg(m.s.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(a===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" ("+dg.txt+")",info)};
 const teste=(m,nome,b)=>{const x=d20v(st.modo);rol(m.nome+" — "+nome+": d20 "+x.r+x.t+" "+sg(b)+" = "+(x.r+b),{titulo:m.nome+" — "+nome,formula:"d20 "+sg(b),total:x.r+b,dado:x.r})};
  const setA=(m,i,p)=>setM(m.id,()=>({acoes:m.acoes.map((x,k)=>k===i?{...x,...p}:x)}));
  const dadoAcao=(s,a,c)=>(a.dadoManual||"").trim()||c.dado;
 const regen=m=>{const k=m.s.regen||0;if(!k)return;const c=k*mod(m.s.a.CON),g=m.dmOn?Math.floor(c/2):c,pv=Math.min(m.s.pvMax,m.pv+g);setM(m.id,()=>({pv,pe:Math.max(0,(m.pe??m.s.pe)-4),...(pv>0?{dmOn:false,final:false,neg:0}:{})}));say(m.nome+" regenera "+g+" PV"+(m.dmOn?" (metade: Desafiando a Morte)":"")+" (−4 PE).")};
 const usar=(m,a)=>{const c=macao(m.s,a),dadoEf=dadoAcao(m.s,a,c),ac=a.tipo==="acerto"||a.tipo==="fisica"||a.tipo==="arma";let t=m.nome+" usa "+a.n+(al?" em "+(al.f.nome||"jogador"):""),aplic=0;
-  const ver=st.danoPub===true,titulo=m.nome+" — "+a.n;let info,pub;
+  const titulo=m.nome+" — "+a.n;let info;
   if(ac){const x=d20v(st.modo),r=x.r,tot=r+c.ac,df=al?mpdados(al.f).def:null,cr=r===20,hit=cr||(r!==1&&df!==null&&tot>df),dg=rolaExpr(dadoEf,cr);
    t+=": d20 "+r+x.t+" "+sg(c.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(r===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")";
    info={titulo,formula:"d20 "+sg(c.ac),total:tot,dado:r};
-   pub={...info,detalhe:"d20: "+r+x.t+(ver?" · Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")":""),dano:ver?dg.t:null};
    if(al&&hit)aplic=dg.t}
   else{const dg=rolaExpr(dadoEf,false);t+=": TR de "+a.tr+" CD "+c.cd+" · falha "+dg.t+" "+(a.dano||"")+", sucesso "+Math.floor(dg.t/2)+" ("+dg.txt+")";
    info={titulo,formula:"TR de "+a.tr,total:dg.t,dado:null};
-   pub={titulo,formula:"TR de "+a.tr,total:ver?dg.t:null,dado:null,detalhe:ver?"Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")":"",dano:ver?dg.t:null};
    if(al){const b=mtr(al.f,a.tr),y=d20m(),tt=y+b,ok=tt>=c.cd;t+=" · "+(al.f.nome||"jogador")+" rola "+a.tr+": d20 "+y+" "+sg(b)+" = "+tt+(ok?" — PASSA (metade)":" — FALHA");aplic=ok?Math.floor(dg.t/2):dg.t}}
   if(al&&aplic>0){if(st.auto){const tp=al.f.pvt||0,rr=aplic-Math.min(tp,aplic),npv=Math.max(0,al.f.pv[0]-rr);danoJ(al.id,aplic);t+=" · aplicado: −"+aplic+" (→ PV "+npv+"/"+al.f.pv[1]+")"+(npv===0?" — CAIU A 0 PV":"")}else t+=" · dano não aplicado automaticamente"}
   if(a.cn)t+=" · Condição: "+a.cn;
   if(c.pe){const rec=m.s.restrito?"est":"pe",rot=m.s.restrito?"Estamina":"PE";t+=" · −"+c.pe+" "+rot;setM(m.id,()=>({[rec]:Math.max(0,(m[rec]??m.s[rec])-c.pe)}))}
-  rol(t,info,pub)};
+  rol(t,info)};
  const pegar=(m,it)=>setM(m.id,()=>it.kind==="tec"?{acoes:[...(m.acoes||[]),it.data]}:{habs:[...(m.habs||[]),{k:it.k,n:it.n,d:it.d}]});
 const iniciativa=so=>{up({mesa:st.mesa.map(m=>({...m,ini:d20m()+m.s.ini,tmp:Math.max(m.tmp,m.s.guarda)})),...(so?{}:{jog:st.jog.map(j=>({...j,ini:d20m()+mpdados(j.f).ini}))}),turno:null});say("Iniciativa rolada para "+(so?"os inimigos (Guarda Inabalável aplicada). Digite a dos jogadores.":"todos (Guarda Inabalável aplicada)."))};
 const vivo=o=>{const m=st.mesa.find(x=>x.id===o.k);return !m||m.pv>0||m.dmOn};
@@ -170,19 +165,18 @@ const vivo=o=>{const m=st.mesa.find(x=>x.id===o.k);return !m||m.pv>0||m.dmOn};
  const CONDS=["Sangrando","Caído","Atordoado","Agarrado","Cego","Surpreso","Envenenado","Lento"];
  const proxRod=()=>{up({rod:st.rod+1,turno:(ordem.filter(vivo)[0]||{}).k??null,mesa:st.mesa.map(m=>({...m,tmp:Math.max(m.tmp,m.s.guarda)}))});say("Rodada "+(st.rod+1)+" — Guarda Inabalável aplicada.")};
  const rapido=m=>{const s=m.s,v=ui["v"+m.id]??"",ee=s.restrito?"est":"pe",max=s[ee]||0,cur=m[ee]??max,rd=st.rdOn!==false,B=BTN+" min-h-[44px] tabular-nums";
-  const barra=(l,a,b,cor)=><div className="flex items-center gap-2 text-sm"><b className="w-16 shrink-0">{l}</b><div className="h-2.5 flex-1 bg-[#0b0b0c] border border-[#27272a]"><div style={{width:Math.max(0,Math.min(100,a/b*100))+"%",background:cor,height:"100%"}}/></div><b className="tabular-nums">{a}/{b}</b></div>;
-  const ir=(f)=>{f(m,num(v),rd);U("v"+m.id,"")};
-  return <div className="space-y-2">
+  const barra=(l,a,b,cor)=><div><div className="flex justify-between text-xs mb-1"><span className="text-[#9b968e]">{l}</span><b className="tabular-nums text-sm">{a}/{b}{l==="PV"&&m.tmp>0?" (+"+m.tmp+" temp.)":""}</b></div><div className="h-4 bg-[#0b0b0c] border border-[#27272a]"><div style={{width:Math.max(0,Math.min(100,a/b*100))+"%",background:cor,height:"100%"}}/></div></div>;
+  const ir=f=>{f(m,num(v),rd);U("v"+m.id,"")};
+  return <div className="space-y-3">
    {barra("PV",m.pv,s.pvMax,"#b91c1c")}{max>0&&barra(s.restrito?"Estamina":"PE",cur,max,"#9b968e")}
-   <div className="flex flex-wrap items-center gap-1.5">
-    <input type="number" inputMode="numeric" min="0" aria-label={"Valor para "+m.nome} placeholder="valor" className={"w-20 min-h-[44px] "+NI} value={v} onChange={e=>U("v"+m.id,e.target.value)} onKeyDown={e=>e.key==="Enter"&&ir(dano)}/>
-    <button className={PRI+" min-h-[44px]"} onClick={()=>ir(dano)}>Aplicar dano (−)</button><button className={B} onClick={()=>ir(curaM)}>Curar (+)</button>
+   <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-[6rem_1fr_1fr_auto_auto_auto]">
+    <input type="number" inputMode="numeric" min="0" aria-label={"Valor para "+m.nome} placeholder="valor" className={"col-span-3 sm:col-span-1 w-full min-h-[44px] "+NI} value={v} onChange={e=>U("v"+m.id,e.target.value)} onKeyDown={e=>e.key==="Enter"&&ir(dano)}/>
+    <button className={PRI+" min-h-[44px] col-span-3 sm:col-span-1"} onClick={()=>ir(dano)}>Dano</button><button className={B+" col-span-3 sm:col-span-1"} onClick={()=>ir(curaM)}>Curar</button>
     <button className={B} onClick={()=>dano(m,5,false)}>−5</button><button className={B} onClick={()=>dano(m,10,false)}>−10</button><button className={B} onClick={()=>curaM(m,5)}>+5</button>
-    {m.tmp>0&&<span className="text-xs tabular-nums">+{m.tmp} temp.</span>}
-    {m.dmOn&&<button className={PRI+" min-h-[44px]"} onClick={()=>testeDM(m)}>Desafiando a Morte: Fortitude</button>}
    </div>
-   <div className="flex flex-wrap gap-1.5">{CONDS.map(c=>{const on=(m.cond||[]).includes(c);return <button key={c} aria-pressed={on} onClick={()=>setM(m.id,()=>({cond:on?m.cond.filter(x=>x!==c):[...(m.cond||[]),c]}))} className={"min-h-[34px] rounded-[2px] border px-2.5 text-xs "+(on?"border-[#b91c1c] bg-[#b91c1c] text-[#f2efe9]":"border-[#27272a] text-[#9b968e]")}>{c}</button>})}</div>
-   {(m.acoes||[]).length>0&&<div className="flex flex-wrap gap-1.5">{m.acoes.map((a,i)=><button key={i} title="Rolar acerto e dano" className={BTN+" min-h-[44px] border-l-[3px] !border-l-[#b91c1c]"} onClick={()=>usar(m,a)}>{a.n}</button>)}</div>}
+   {m.dmOn&&<button className={PRI+" w-full min-h-[44px]"} onClick={()=>testeDM(m)}>Desafiando a Morte: rolar Fortitude</button>}
+   {(m.acoes||[]).length>0&&<div className="grid gap-1.5 sm:grid-cols-2">{m.acoes.map((a,i)=>{const c=macao(s,a),ac=a.tipo==="acerto"||a.tipo==="fisica"||a.tipo==="arma";return <button key={i} title="Rolar" className={BTN+" min-h-[52px] py-1.5 text-left border-l-[3px] !border-l-[#b91c1c]"} onClick={()=>usar(m,a)}><span className="block truncate">{a.n}</span><span className="block text-xs font-normal text-[#9b968e] tabular-nums">{ac?"Acerto "+sg(c.ac):"CD "+c.cd+" "+(a.tr||"")} · <b className="text-[#f2efe9]">{dadoAcao(s,a,c)}</b> {a.dano||""}</span></button>})}</div>}
+   <div role="group" aria-label="Condições" className="grid grid-cols-2 sm:grid-cols-4 gap-1">{CONDS.map(c=>{const on=(m.cond||[]).includes(c);return <button key={c} aria-pressed={on} onClick={()=>setM(m.id,()=>({cond:on?m.cond.filter(x=>x!==c):[...(m.cond||[]),c]}))} className={"min-h-[32px] rounded-[2px] border text-xs "+(on?"border-[#b91c1c] bg-[#b91c1c] text-[#f2efe9]":"border-[#27272a] text-[#9b968e]")}>{c}</button>})}</div>
   </div>};
  const fila=[...st.mesa.map(m=>({k:m.id,n:m.nome,i:m.ini,m})),...st.jog.map(j=>({k:j.id,n:j.f.nome||"Jogador",i:j.ini,j}))].sort((a,b)=>(b.i??-1e9)-(a.i??-1e9));
  const vivosM=st.mesa.filter(m=>m.pv>0||m.dmOn),topP=vivosM.length?MPAT[Math.max(...vivosM.map(m=>MPAT.indexOf(m.s.pat)))]:null,dif=topP?dificPat(topP)+(vivosM.length>1?" Há "+(vivosM.length-1)+" outro(s) inimigo(s) além do mais forte: o encontro tende a ser mais difícil que o indicado.":""):"";
@@ -193,10 +187,11 @@ const vivo=o=>{const m=st.mesa.find(x=>x.id===o.k);return !m||m.pv>0||m.dmOn};
  const souMestre=c=>!!(user&&c&&c.id&&c.mestre===user.uid);
  const campCapa=camps.find(c=>c.id===capaDeId&&souMestre(c));
  const donoFeed=!!campFeed&&souMestre(atualC);
- const limparFeed=async()=>{try{if(campFeed)await limparRolagens(campFeed);setRolagens([]);setFeed([]);setErroFeed("")}catch(e){setErroFeed("Não foi possível limpar o feed: "+fbMsg(e))}};
- const painelRolagens=()=><PainelRolagens itens={historico} erro={erroFeed} podeLimpar={donoFeed||!campFeed} rotuloLimpar={donoFeed?"Limpar feed":"Limpar"} onLimpar={limparFeed}>
-  {campFeed&&<label className="flex items-center gap-2 min-h-[36px] text-xs text-[#f2efe9]"><input type="checkbox" checked={st.danoPub===true} onChange={e=>up({danoPub:e.target.checked})}/> Mostrar dano das criaturas aos jogadores</label>}
- </PainelRolagens>;
+ const lista=(itens,vazio)=>itens.length?<ul className="max-h-72 overflow-y-auto divide-y divide-[#27272a]">{itens.map(r=><li key={r.id} className="flex items-start gap-2 py-2 text-xs">
+   <div className="min-w-0 flex-1 break-words"><b className="block">{r.autor?r.autor+" · ":""}{r.titulo}</b><span className="text-[#9b968e]">{r.detalhe||r.formula}</span></div>
+   {r.total!=null&&<b className={"shrink-0 min-w-[2rem] rounded-[2px] px-1 text-center text-lg tabular-nums "+(r.dado===20?"bg-[#b91c1c]":"")}>{r.total}</b>}</li>)}</ul>:<p className="py-2 text-xs text-[#9b968e]">{vazio}</p>;
+ const blocoJogadores=()=><details className={CARD+" !p-3"}><summary className="cursor-pointer min-h-[36px] flex items-center text-sm font-bold">Rolagens dos jogadores ({feedJog.length})</summary>
+   {erroFeed&&<p role="alert" className="text-xs border border-[#b91c1c] p-2">{erroFeed}</p>}{lista(feedJog,"Nenhuma rolagem recebida.")}</details>;
  const capaSalva=mud=>{setCamps(l=>l.map(c=>c.id===capaDeId?{...c,...mud}:c));setCapaDeId("");UI.toast(capaDe(mud)?"Capa salva.":"Capa removida.")};
  // Vale só enquanto a tela do Mestre está aberta: ajusta painel de conta, catálogo, diálogos e avisos, que são componentes compartilhados.
  const TEMA=`body{background:#0b0b0c}
@@ -254,7 +249,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
   {tab==="jog"&&<section className="space-y-3">
    <div className={CARD+" flex flex-wrap items-center justify-between gap-3"}><div className="min-w-0"><h2 className={H2}>Sala da campanha</h2><p className="mt-2 text-xs text-[#9b968e]">{user&&st.camp?"Passe o código aos jogadores. As fichas entram e se atualizam sozinhas.":"Crie ou escolha uma campanha para receber as fichas dos jogadores."}</p></div>
     <div className="flex flex-wrap items-center gap-2">{user&&st.camp?<><span className="text-xl tracking-[0.2em] tabular-nums">{st.camp}</span><button className={BTN} onClick={()=>copiar(st.camp)}>Copiar código</button></>:<button className={PRI} onClick={()=>setContaM(true)}>{user?"Criar campanha":"Entrar na conta"}</button>}</div></div>
-   {campFeed&&painelRolagens()}
+   {campFeed&&blocoJogadores()}
    {st.jog.length===0&&<p className="text-center text-[#9b968e] py-6">Nenhum jogador na sala ainda.</p>}
    {st.jog.map(j=>{const f=j.f,p=mpdados(f),ab=ui["j"+j.id],am=malma(f),mo=f.morte||{s:0,f:0},jv=ui["jv"+j.id]??"",pend=(f.votos||[]).map((v,k)=>[v,k]).filter(([v])=>/Aguardando mestre/.test(v)),ST=(k,d)=>setF2(j.id,{[k]:Math.max(0,(f[k]||0)+d)});return <div key={j.id} className={CARD+" space-y-3"+(st.turno===j.id?" outline outline-2 outline-[#b91c1c]":"")}>
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><div className="min-w-0"><b className="block truncate max-w-[14rem]">{f.nome||"Sem nome"}</b><span className="text-xs text-[#9b968e]"><span className="tabular-nums">Nv {p.n}</span> · {f.origem||"—"} · {f.esp}</span></div>
@@ -367,82 +362,95 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
   <details className={CARD}><summary className="cursor-pointer min-h-[36px] flex items-center font-bold">Catálogo de técnicas e habilidades (consulta)</summary><div className="mt-2"><Catalogo onPick={null}/></div></details>
  </section>})()}
 
-  {tab==="mesa"&&<section className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+  {tab==="mesa"&&(()=>{const vez=ordem.find(o=>o.k===st.turno),ult=rolagens[0],G="text-xs font-semibold text-[#9b968e]";
+   const bloco=(t,c)=><div className="border-t border-[#27272a] pt-3 space-y-2"><h3 className="text-sm font-bold">{t}</h3>{c}</div>;
+   const marcar=v=>setUi(o=>({...o,...Object.fromEntries(st.mesa.map(m=>["x"+m.id,v]))}));
+   const chk=(on,fn,t)=><label className="flex items-center gap-2 min-h-[36px]"><input type="checkbox" checked={on} onChange={e=>fn(e.target.checked)}/> {t}</label>;
+   return <section className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
    <div className="min-w-0 space-y-3">
-   <div className="sticky top-[60px] z-20 border border-[#27272a] rounded-[2px] bg-[#121214] p-3 space-y-2">
-    <div className="flex flex-wrap items-center gap-2"><b className={"mr-auto text-3xl leading-none tabular-nums "+TITULO}>Rodada {st.rod}</b><button className={BTN+" min-h-[44px]"} disabled={!st.turno} onClick={()=>passo(-1)}>Turno anterior</button><button className={PRI+" min-h-[44px]"} onClick={()=>passo(1)}>{st.turno?"Próximo turno":"Iniciar combate"}</button></div>
-    {historico[0]&&<p role="status" className="lg:hidden text-xs break-words"><b>{historico[0].autor}</b> · {historico[0].titulo}{historico[0].total!=null&&<> · <b className={"tabular-nums "+(historico[0].dado===20?"bg-[#b91c1c] px-1":"")}>{historico[0].total}</b></>}</p>}
+   <div className="sticky top-[60px] z-20 rounded-[2px] border border-[#27272a] bg-[#121214] p-3">
+    <div className="flex flex-wrap items-center gap-3">
+     <b className={"text-3xl leading-none tabular-nums "+TITULO}>Rodada {st.rod}</b>
+     <div role="status" className="min-w-0 flex-1 border-l-[3px] border-[#b91c1c] pl-3"><span className="block text-xs text-[#9b968e]">Vez de</span><b className="block truncate">{vez?vez.n:"Combate não iniciado"}</b></div>
+     <button className={BTN+" min-h-[44px]"} disabled={!st.turno} onClick={()=>passo(-1)}>Anterior</button><button className={PRI+" min-h-[44px]"} onClick={()=>passo(1)}>Próximo</button></div>
+    {ult&&<p className="lg:hidden mt-2 text-xs break-words">{ult.titulo}{ult.total!=null&&<> · <b className="tabular-nums">{ult.total}</b></>}</p>}
    </div>
    <div className={CARD+" !p-0"}>
-    <div className="flex flex-wrap items-center gap-2 p-3"><h2 className={H2+" mr-auto"}>Iniciativa</h2><button className={BTN+" min-h-[44px]"} onClick={()=>iniciativa(true)}>Rolar iniciativa das criaturas</button>{st.mesa.some(derrotada)&&<button className={BTN+" min-h-[44px]"} onClick={async()=>await UI.confirm("Remover as criaturas derrotadas?")&&tirar(st.mesa.filter(derrotada).map(m=>m.id))}>Limpar derrotadas</button>}</div>
+    <div className="flex flex-wrap items-center gap-2 p-3"><h2 className={H2+" mr-auto"}>Iniciativa</h2><button className={BTN} onClick={()=>iniciativa(true)}>Rolar inimigos</button><button className={BTN} disabled={!st.mesa.some(derrotada)} onClick={async()=>await UI.confirm("Remover as criaturas derrotadas?")&&tirar(st.mesa.filter(derrotada).map(m=>m.id))}>Limpar derrotadas</button></div>
     {!fila.length&&<p className="border-t border-[#27272a] p-3 text-sm text-[#9b968e]">Ninguém em cena. Adicione criaturas na Biblioteca.</p>}
     {fila.map(o=>{const fora=o.m&&derrotada(o.m),pv=o.m?o.m.pv+"/"+o.m.s.pvMax:o.j.f.pv[0]+"/"+o.j.f.pv[1],grava=e=>{if(e.target.value!==String(o.i??""))setIni(o.k,e.target.value)};
-     return <div key={o.k} aria-current={st.turno===o.k?"true":undefined} className={"flex items-center gap-2 border-t border-l-4 border-t-[#27272a] px-2 py-1.5 text-sm "+(st.turno===o.k?"border-l-[#b91c1c] bg-[#0b0b0c] ":"border-l-transparent ")+(fora?"opacity-40":"")}>
-      <input key={o.i??""} type="number" aria-label={"Iniciativa de "+o.n} placeholder="—" className={"w-14 shrink-0 min-h-[40px] "+NI} defaultValue={o.i??""} onBlur={grava} onKeyDown={e=>e.key==="Enter"&&grava(e)}/>
-      <b className={"min-w-0 flex-1 truncate "+(fora?"line-through":"")}>{o.n}</b><span className="text-xs text-[#9b968e]">{o.j?"Jogador":(o.m.cond||[]).join(", ")}</span><span className="shrink-0 text-xs tabular-nums">PV {pv}</span></div>})}
+     return <div key={o.k} aria-current={st.turno===o.k?"true":undefined} className={"flex items-center gap-2 border-t border-l-4 border-t-[#27272a] px-2 py-1 text-sm "+(st.turno===o.k?"border-l-[#b91c1c] bg-[#0b0b0c] ":"border-l-transparent ")+(fora?"opacity-40":"")}>
+      <input key={o.i??""} type="number" aria-label={"Iniciativa de "+o.n} placeholder="—" className={"w-12 shrink-0 min-h-[34px] "+NI} defaultValue={o.i??""} onBlur={grava} onKeyDown={e=>e.key==="Enter"&&grava(e)}/>
+      <b className={"min-w-0 flex-1 truncate "+(fora?"line-through":"")}>{o.n}</b><span className="truncate max-w-[10rem] text-xs text-[#9b968e]">{o.j?"Jogador":(o.m.cond||[]).join(", ")}</span><span className="shrink-0 w-20 text-right text-xs tabular-nums">PV {pv}</span></div>})}
    </div>
    {dif&&<div className={CARD+" text-xs text-[#9b968e]"}><b className="text-[#f2efe9]">Dificuldade do encontro:</b> {dif}</div>}
-   {st.mesa.length===0&&<p className="text-center text-[#9b968e] py-6">Mesa vazia. Adicione inimigos na Biblioteca.</p>}
-   {st.mesa.map(m=>{const s=m.s,v=ui["v"+m.id]??"",pct=Math.max(0,Math.min(100,m.pv/s.pvMax*100)),q=mquota(s),uc=(m.acoes||[]).reduce((t,a)=>t+(a.rap?0:1)+(a.vs?1:0),0),ur=(m.acoes||[]).filter(a=>a.rap).length,hc=ks=>(m.habs||[]).filter(h=>ks.includes(h.k)).length;
-    const nome=<b className={"min-w-0 truncate "+(derrotada(m)?"line-through":"")}>{m.nome}</b>,selo=derrotada(m)&&<span className="border border-[#b91c1c] px-2 text-xs font-semibold">Derrotada</span>,cls=CARD+" !border-l-4 "+(derrotada(m)?"opacity-50 ":"")+(st.turno===m.id?"!border-l-[#b91c1c]":"");
-    if(st.comp&&!ui["e"+m.id])return <div key={m.id} className={cls+" !p-3 space-y-2"}>
-     <div className="flex items-center gap-2 text-sm"><input type="checkbox" aria-label="Marcar" checked={!!ui["x"+m.id]} onChange={e=>U("x"+m.id,e.target.checked)}/>{nome}{selo}<span className="ml-auto text-xs text-[#9b968e]">Def {s.def} · RD {s.rd}</span><button className={BTN} onClick={()=>U("e"+m.id,true)}>Abrir</button></div>{rapido(m)}</div>;
-    return <div key={m.id} className={cls+" space-y-3"}>
-    {derrotada(m)&&<div>{selo}</div>}
-    <div className="flex flex-wrap items-end gap-2">{m.img&&<img src={m.img} alt={m.nome} className="w-16 h-16 rounded-[2px] object-cover"/>}<input type="checkbox" title="Marcar para dano em vários" checked={!!ui["x"+m.id]} onChange={e=>U("x"+m.id,e.target.checked)}/><label className={LB+" flex-1 min-w-[8rem]"}>Nome<input className="font-bold w-full min-h-[44px]" style={derrotada(m)?{textDecoration:"line-through"}:undefined} value={m.nome} onChange={e=>setM(m.id,()=>({nome:e.target.value}))}/></label><span className="text-xs text-[#9b968e] pb-3 tabular-nums">{mgrau(s.nd)} · {s.pat} ND {s.nd} · {MDIFS[s.di]}</span><label className={LB}>Ini<input type="number" className={"w-14 min-h-[44px] "+NI} value={m.ini??""} onChange={e=>setIni(m.id,e.target.value)}/></label>{st.comp&&<button className={BTN+" min-h-[44px]"} onClick={()=>U("e"+m.id,false)}>Recolher</button>}<button className={BTN+" min-h-[44px]"} onClick={()=>dup(m)}>Duplicar</button><button className={BTN+" min-h-[44px]"} onClick={()=>salvarMod(m)}>Salvar modelo</button><button className={BTN+" min-h-[44px] text-[#b91c1c]"} onClick={()=>tirar([m.id])}>Remover</button></div>
+   {st.mesa.map(m=>{const s=m.s,q=mquota(s),uc=(m.acoes||[]).reduce((t,a)=>t+(a.rap?0:1)+(a.vs?1:0),0),ur=(m.acoes||[]).filter(a=>a.rap).length,hc=ks=>(m.habs||[]).filter(h=>ks.includes(h.k)).length;
+    const fechado=st.comp&&!ui["e"+m.id];
+    return <article key={m.id} className={CARD+" space-y-3 !border-l-4 "+(derrotada(m)?"opacity-50 ":"")+(st.turno===m.id?"!border-l-[#b91c1c]":"")}>
+    <header className="flex items-start gap-3">
+     {m.img?<img src={m.img} alt="" className="w-16 h-16 shrink-0 rounded-[2px] object-cover"/>:<div aria-hidden="true" className={"w-16 h-16 shrink-0 flex items-center justify-center rounded-[2px] border border-[#27272a] bg-[#0b0b0c] text-2xl "+TITULO}>{(m.nome||"?").charAt(0)}</div>}
+     <div className="min-w-0 flex-1 space-y-1">
+      <div className="flex items-center gap-2"><input type="checkbox" aria-label={"Marcar "+m.nome} checked={!!ui["x"+m.id]} onChange={e=>U("x"+m.id,e.target.checked)}/><input aria-label="Nome" className={"min-w-0 flex-1 min-h-[36px] text-lg font-bold "+(derrotada(m)?"line-through":"")} value={m.nome} onChange={e=>setM(m.id,()=>({nome:e.target.value}))}/>
+       {st.comp&&<button className={BTN} onClick={()=>U("e"+m.id,fechado)}>{fechado?"Abrir":"Recolher"}</button>}</div>
+      <div className="flex flex-wrap gap-x-4 text-sm text-[#9b968e] tabular-nums">{[["Def",s.def],["RD",s.rd],["CD",s.cd],["Aten",s.aten]].map(([l,x])=><span key={l}>{l} <b className="text-[#f2efe9]">{x}</b></span>)}</div>
+      <div className="text-xs text-[#9b968e]">{mgrau(s.nd)} · {s.pat} ND {s.nd} · {MDIFS[s.di]}{derrotada(m)&&<b className="ml-2 border border-[#b91c1c] px-1.5 text-[#f2efe9]">Derrotada</b>}</div>
+     </div>
+    </header>
     {rapido(m)}
-    <details><summary className="cursor-pointer min-h-[40px] flex items-center text-sm font-semibold">Ficha, testes e edição</summary><div className="space-y-3 pt-2">
-    <div className="flex flex-wrap items-end gap-2 text-xs">
+    {!fechado&&<details><summary className="cursor-pointer min-h-[40px] flex items-center text-sm font-semibold border-t border-[#27272a]">Ficha, testes e edição</summary><div className="space-y-3 pt-2">
+    {bloco("Stats",<><div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9b968e] tabular-nums">{[["Defesa",s.def],["Atenção",s.aten],["Acerto",sg(s.ac)],["Dano",s.dado],["CD",s.cd],["RD",s.rd+(s.ig?" (ignora "+s.ig+")":"")],[s.restrito?"Estamina":"PE",s.restrito?m.est:s.pe],["Guarda",s.guarda],["Desl.",s.desl+" m"],["Ações",s.acoes],["Dotes",s.dotes]].map(([l,x])=><span key={l}>{l} <b className="text-[#f2efe9]">{x}</b></span>)}</div><div className="flex flex-wrap gap-1 text-xs">{[["Ações comuns",uc,q.com],["Bônus",ur,q.rap],["Características",hc(["car","esp"]),q.car],["Dotes",hc(["dot"]),q.dot],["Treinamentos",hc(["trn"]),q.trn]].map(([l,u,t])=><span key={l} className={"px-2 py-0.5 rounded-[2px] tabular-nums "+(u>t?"bg-[#b91c1c]/40":u===t&&t>0?"bg-[#27272a]":"bg-[#0b0b0c]")}>{l} <b>{u}/{t}</b></span>)}<span className="px-2 py-0.5 rounded-[2px] bg-[#0b0b0c] text-[#9b968e]">+ Movimento e Reação (1 cada) · Aptidões: {hc(["apt"])} (livres)</span></div>{(s.traits||[]).length>0&&<details className="text-xs text-[#9b968e]"><summary className="cursor-pointer min-h-[36px] flex items-center text-[#f2efe9]">{s.ori} — habilidades de origem</summary><ul className="list-disc pl-5 space-y-0.5 mt-1">{s.traits.map((t,i)=><li key={i}>{t}</li>)}</ul></details>}<div className="flex flex-wrap items-end gap-2 text-xs">
      <label className="flex items-center gap-2 min-h-[36px]"><input type="checkbox" checked={!!m.dm} onChange={e=>setM(m.id,()=>({dm:e.target.checked}))}/> Desafiando a Morte</label>
      {m.dmOn&&<><span className="px-3 py-1 rounded-[2px] bg-[#b91c1c]/40 text-[#f2efe9] tabular-nums">EM DESAFIANDO A MORTE · CD {25+Math.floor((m.neg||0)/50)} ({m.neg||0} de vida negativa) · metade das ações, cura pela metade</span><button className={PRI+" min-h-[44px]"} onClick={()=>testeDM(m)}>Teste de Fortitude</button>{m.final&&<span className="text-[#f2efe9]">Suscetível a finalização (ação completa)</span>}</>}
      <label className={LB}>Vida temp. por ataque<input type="number" className={"w-16 min-h-[44px] "+NI} value={m.vta||0} onChange={e=>setM(m.id,()=>({vta:num(e.target.value)}))}/></label>
      <button className={BTN+" min-h-[44px]"} onClick={()=>{setM(m.id,()=>({tmp:Math.max(m.tmp,m.vta||0)}));say(m.nome+" recebe vida temporária por ataque ("+(m.vta||0)+"; não acumula).")}}>Aplicar</button>
-     <button className={BTN+" min-h-[44px]"} onClick={()=>{const f=(m.fase||1)+1;setM(m.id,()=>({fase:f}));say(m.nome+" entra na fase "+f+".")}}>{m.fase>1?"Fase "+m.fase+" · avançar":"Segunda fase"}</button></div>
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9b968e] tabular-nums">{[["Defesa",s.def],["Atenção",s.aten],["Acerto",sg(s.ac)],["Dano",s.dado],["CD",s.cd],["RD",s.rd+(s.ig?" (ignora "+s.ig+")":"")],[s.restrito?"Estamina":"PE",s.restrito?m.est:s.pe],["Guarda",s.guarda],["Desl.",s.desl+" m"],["Ações",s.acoes],["Dotes",s.dotes]].map(([l,x])=><span key={l}>{l} <b className="text-[#f2efe9]">{x}</b></span>)}</div>
-    <div className="flex flex-wrap gap-1.5 text-sm"><button className={BTN} onClick={()=>teste(m,"Iniciativa",s.ini)}>Iniciativa</button><button className={BTN} onClick={()=>teste(m,"Percepção",s.perc)}>Percepção</button>
-     {MTRS.map(([n])=><button key={n} className={BTN+" tabular-nums"} onClick={()=>teste(m,"TR "+n,s.tr[n])}>{n} {sg(s.tr[n])}</button>)}</div>
-    <div className="space-y-2">
-     {(s.traits||[]).length>0&&<details className="text-xs text-[#9b968e]"><summary className="cursor-pointer min-h-[36px] flex items-center text-[#f2efe9]">{s.ori} — habilidades de origem</summary><ul className="list-disc pl-5 space-y-0.5 mt-1">{s.traits.map((t,i)=><li key={i}>{t}</li>)}</ul></details>}
-     <div className="flex flex-wrap gap-1 text-xs">{[["Ações comuns",uc,q.com],["Bônus",ur,q.rap],["Características",hc(["car","esp"]),q.car],["Dotes",hc(["dot"]),q.dot],["Treinamentos",hc(["trn"]),q.trn]].map(([l,u,t])=><span key={l} className={"px-2 py-0.5 rounded-[2px] tabular-nums "+(u>t?"bg-[#b91c1c]/40":u===t&&t>0?"bg-[#27272a]":"bg-[#0b0b0c]")}>{l} <b>{u}/{t}</b></span>)}<span className="px-2 py-0.5 rounded-[2px] bg-[#0b0b0c] text-[#9b968e]">+ Movimento e Reação (1 cada) · Aptidões: {hc(["apt"])} (livres)</span></div>
-     <div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-[#9b968e] tabular-nums">{s.restrito?"Estamina":"PE"} <b className="text-[#f2efe9]">{s.restrito?(m.est??s.est)+"/"+s.est:(m.pe??s.pe)+"/"+s.pe}</b></span>
+     <button className={BTN+" min-h-[44px]"} onClick={()=>{const f=(m.fase||1)+1;setM(m.id,()=>({fase:f}));say(m.nome+" entra na fase "+f+".")}}>{m.fase>1?"Fase "+m.fase+" · avançar":"Segunda fase"}</button></div></>)}
+    {bloco("Testes e TRs",<><div className="flex flex-wrap gap-1.5 text-sm"><button className={BTN} onClick={()=>teste(m,"Iniciativa",s.ini)}>Iniciativa</button><button className={BTN} onClick={()=>teste(m,"Percepção",s.perc)}>Percepção</button>
+     {MTRS.map(([n])=><button key={n} className={BTN+" tabular-nums"} onClick={()=>teste(m,"TR "+n,s.tr[n])}>{n} {sg(s.tr[n])}</button>)}</div>{(s.rp>0||s.rt>0)&&<div className="flex flex-wrap gap-4 text-xs text-[#9b968e]">{[["Resist. Parcial","rp"],["Resist. Total","rt"]].map(([l,k])=>s[k]>0&&<span key={k} className="flex items-center gap-2">{l}<button aria-label={"Diminuir "+l} className={STEP} onClick={()=>setM(m.id,()=>({[k]:Math.max(0,m[k]-1)}))}>−</button><b className="tabular-nums">{m[k]}/{s[k]}</b></span>)}</div>}</>)}
+    {bloco(s.restrito?"Estamina":"PE",<div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-[#9b968e] tabular-nums">{s.restrito?"Estamina":"PE"} <b className="text-[#f2efe9]">{s.restrito?(m.est??s.est)+"/"+s.est:(m.pe??s.pe)+"/"+s.pe}</b></span>
       <button aria-label="Diminuir" className={STEP} onClick={()=>setM(m.id,()=>s.restrito?{est:Math.max(0,(m.est??s.est)-1)}:{pe:Math.max(0,(m.pe??s.pe)-1)} )}>−</button><button aria-label="Aumentar" className={STEP} onClick={()=>setM(m.id,()=>s.restrito?{est:Math.min(s.est,(m.est??s.est)+1)}:{pe:Math.min(s.pe,(m.pe??s.pe)+1)} )}>+</button>
-      {s.regen>0&&<button className={BTN+" min-h-[44px]"} onClick={()=>regen(m)}>Regenerar (4 PE)</button>}
-      <button className={PRI+" min-h-[44px]"} onClick={()=>U("cat"+m.id,!ui["cat"+m.id])}>{ui["cat"+m.id]?"Fechar catálogo":"+ Adicionar do catálogo"}</button>
-      <button className={BTN+" min-h-[44px]"} onClick={()=>setM(m.id,()=>({acoes:mdefault(s)}))}>Preencher técnicas básicas</button></div>
+      {s.regen>0&&<button className={BTN+" min-h-[44px]"} onClick={()=>regen(m)}>Regenerar (4 PE)</button>}</div>)}
+    {bloco("Golpes e habilidades",<><div className="flex flex-wrap gap-1.5"><button className={PRI+" min-h-[44px]"} onClick={()=>U("cat"+m.id,!ui["cat"+m.id])}>{ui["cat"+m.id]?"Fechar catálogo":"+ Adicionar do catálogo"}</button>
+      <button className={BTN+" min-h-[44px]"} onClick={()=>{const p=mpreencher(m),n=p.acoes.length-(m.acoes||[]).length,h=p.habs.length-(m.habs||[]).length;setM(m.id,()=>p);say(m.nome+": "+(n||h?n+" ação(ões) e "+h+" habilidade(s) adicionada(s).":"nada a acrescentar."))}}>Preencher técnicas básicas</button></div>
      {ui["cat"+m.id]&&<Catalogo onPick={it=>pegar(m,it)}/>}
      {(m.acoes||[]).map((a,i)=>{const c=macao(s,a),dadoEf=dadoAcao(s,a,c),lv=MCONDLV[a.cn]||0;return <div key={i} className={"flex flex-wrap items-center gap-2 text-xs bg-[#0b0b0c] rounded-[2px] p-3"}>
       <button className={PRI+" min-h-[44px]"} onClick={()=>usar(m,a)}>Usar</button><input aria-label="Nome da ação" className="font-bold w-44 min-h-[44px]" value={a.n} onChange={e=>setA(m,i,{n:e.target.value})}/>{a.d&&<span className="w-full text-[10px] text-[#9b968e] order-last">{a.d}</span>}
       <select aria-label="Tipo" value={a.tipo} onChange={e=>setA(m,i,{tipo:e.target.value,tr:e.target.value.startsWith("tr")?(a.tr||"Fortitude"):undefined})}>{Object.entries(MTIPO).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select>
       {a.tr&&<select aria-label="Teste de resistência" value={a.tr} onChange={e=>setA(m,i,{tr:e.target.value})}>{MTRS.map(([n])=><option key={n}>{n}</option>)}</select>}
       <span className="text-[#9b968e] tabular-nums">{c.alc} · {a.tipo==="trind"||a.tipo==="trarea"?"CD "+c.cd:"Acerto "+sg(c.ac)} · <b className="text-[#f2efe9]">{dadoEf}</b>{a.dadoManual?" (manual)":""}{c.pe>0&&" · "+c.pe+" PE"}{a.max&&" · recarga 4, ignora RD"}</span>
-      <input aria-label="Dano do ataque (opcional)" className="w-24 tabular-nums" placeholder={c.dado} title="Dano manual (ex.: 2d6+4). Deixe vazio para automático." value={a.dadoManual||""} onChange={e=>setA(m,i,{dadoManual:e.target.value})}/>
-      <input aria-label="Tipo de dano" className="w-28" placeholder="tipo de dano" value={a.dano||""} onChange={e=>setA(m,i,{dano:e.target.value})}/>
+      <label className={LB}>Dano manual<input aria-label="Dano do ataque (opcional)" className="w-28 min-h-[40px] tabular-nums" placeholder={c.dado} title="Ex.: 2d6+4. Deixe vazio para automático." value={a.dadoManual||""} onChange={e=>setA(m,i,{dadoManual:e.target.value})}/></label>
+      <label className={LB}>Tipo de dano<input className="w-32 min-h-[40px]" value={a.dano||""} onChange={e=>setA(m,i,{dano:e.target.value})}/></label>
       <details className="w-full text-[#9b968e]"><summary className="cursor-pointer min-h-[36px] flex items-center text-[#f2efe9]">ajustes: condição, versatilidade, bônus</summary><div className="flex flex-wrap items-center gap-2 mt-1"><select aria-label="Condição" value={a.cn||""} onChange={e=>setA(m,i,{cn:e.target.value})}><option value="">Sem condição</option>{Object.entries(MCONDS).filter(([l])=>+l<=s.bt-1).map(([l,arr])=><optgroup key={l} label={["","Fraca","Média","Forte","Extrema"][l]}>{arr.map(x=><option key={x} value={x}>{x}</option>)}</optgroup>)}</select>
       <select aria-label="Versatilidade" value={a.vs||""} onChange={e=>setA(m,i,{vs:e.target.value})}><option value="">Sem versatilidade (+1 ação)</option>{MVS.map(x=><option key={x}>{x}</option>)}</select>
       {lv>0&&<label className="flex items-center gap-2 min-h-[36px]"><input type="checkbox" checked={!!a.pe} onChange={e=>setA(m,i,{pe:e.target.checked})}/> condição em PE</label>}
       <label className="flex items-center gap-2 min-h-[36px]"><input type="checkbox" checked={!!a.rap} onChange={e=>setA(m,i,{rap:e.target.checked})}/> bônus</label>
       {(a.tipo==="acerto"||a.tipo==="trind"||a.tipo==="trarea")&&<label className="flex items-center gap-2 min-h-[36px]"><input type="checkbox" checked={!!a.cac} onChange={e=>setA(m,i,{cac:e.target.checked})}/> corpo a corpo</label>}</div></details>
       <button aria-label="Remover ação" className="text-[#b91c1c] ml-auto min-h-[36px] min-w-[36px]" onClick={()=>setM(m.id,()=>({acoes:m.acoes.filter((_,j)=>j!==i)}))}>✕</button></div>})}
-     {(m.habs||[]).map((h,i)=><div key={i} className="flex items-start gap-2 text-xs bg-[#0b0b0c] rounded-[2px] p-3"><b className="text-[#f2efe9] shrink-0">{MKL[h.k]}</b><span className="flex-1"><b>{h.n}</b>{h.d&&" — "+h.d}</span><button aria-label="Remover habilidade" className="text-[#b91c1c] min-h-[36px] min-w-[36px]" onClick={()=>setM(m.id,()=>({habs:m.habs.filter((_,j)=>j!==i)}))}>✕</button></div>)}
-    </div>
-    {(s.rp>0||s.rt>0)&&<div className="flex flex-wrap gap-4 text-xs text-[#9b968e]">{[["Resist. Parcial","rp"],["Resist. Total","rt"]].map(([l,k])=>s[k]>0&&<span key={k} className="flex items-center gap-2">{l}<button aria-label={"Diminuir "+l} className={STEP} onClick={()=>setM(m.id,()=>({[k]:Math.max(0,m[k]-1)}))}>−</button><b className="tabular-nums">{m[k]}/{s[k]}</b></span>)}</div>}
-    <label className={LB}>Anotações<textarea className={TA+" h-14 text-xs"} placeholder="Anotações deste inimigo (táticas, condições, lembretes)..." value={m.nota||""} onChange={e=>setM(m.id,()=>({nota:e.target.value}))}/></label>
-    </div></details>
-   </div>})}
+     {(m.habs||[]).map((h,i)=><div key={i} className="flex items-start gap-2 text-xs bg-[#0b0b0c] rounded-[2px] p-3"><b className="text-[#f2efe9] shrink-0">{MKL[h.k]}</b><span className="flex-1"><b>{h.n}</b>{h.d&&" — "+h.d}</span><button aria-label="Remover habilidade" className="text-[#b91c1c] min-h-[36px] min-w-[36px]" onClick={()=>setM(m.id,()=>({habs:m.habs.filter((_,j)=>j!==i)}))}>✕</button></div>)}</>)}
+    {bloco("Notas",<textarea aria-label="Anotações" className={TA+" h-16 text-xs"} placeholder="Táticas, condições, lembretes…" value={m.nota||""} onChange={e=>setM(m.id,()=>({nota:e.target.value}))}/>)}
+    <div className="flex flex-wrap justify-end gap-2 border-t border-[#27272a] pt-3"><button className={BTN} onClick={()=>dup(m)}>Duplicar</button><button className={BTN} onClick={()=>salvarMod(m)}>Salvar modelo</button><button className={BTN+" text-[#b91c1c]"} onClick={()=>tirar([m.id])}>Remover</button></div>
+    </div></details>}
+   </article>})}
    </div>
    <aside className="min-w-0 space-y-3 lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-84px)] lg:overflow-y-auto">
-    {painelRolagens()}
+    <div className={CARD+" !p-3"}><div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold">Suas rolagens (privado)</h2>{rolagens.length>0&&<button className={BTN} onClick={()=>setRolagens([])}>Limpar</button>}</div>{lista(rolagens,"Só você vê. Use um golpe ou teste para rolar.")}</div>
+    {campFeed&&blocoJogadores()}
     <div className={CARD+" space-y-3 !p-3 text-xs"}>
-    <div className="flex flex-wrap items-end gap-4 text-xs text-[#9b968e]"><label className={LB}>Alvo dos ataques<select className="min-h-[44px]" value={alvo} onChange={e=>setAlvo(e.target.value)}><option value="">— sem alvo —</option>{st.jog.map(j=><option key={j.id} value={j.id}>{j.f.nome||"Jogador"}</option>)}</select></label>
-     <label className={LB}>d20 dos inimigos<select className="min-h-[44px]" value={st.modo} onChange={e=>up({modo:e.target.value})}><option value="n">Normal</option><option value="v">Vantagem</option><option value="d">Desvantagem</option></select></label>
-     <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" checked={st.auto} onChange={e=>up({auto:e.target.checked})}/> Aplicar dano no PV do alvo</label>
-     <label className="flex items-center gap-2 min-h-[44px]"><input type="checkbox" checked={st.comp} onChange={e=>up({comp:e.target.checked})}/> Modo compacto</label></div>
-    <div className="flex flex-wrap items-end gap-2 text-xs"><label className={LB}>Dano em vários<input type="number" className={"w-20 min-h-[44px] "+NI} placeholder="valor" value={ui.vl??""} onChange={e=>U("vl",e.target.value)}/></label><button className={BTN+" min-h-[44px]"} onClick={()=>{danoLote(sel,num(ui.vl),true);U("vl","")}}>Marcados (com RD)</button><button className={BTN+" min-h-[44px]"} onClick={()=>{danoLote(sel,num(ui.vl),false);U("vl","")}}>Marcados (direto)</button><button className={BTN+" min-h-[44px]"} onClick={()=>setUi(o=>({...o,...Object.fromEntries(st.mesa.map(m=>["x"+m.id,true]))}))}>Marcar todos</button><button className={BTN+" min-h-[44px]"} onClick={()=>setUi(o=>({...o,...Object.fromEntries(st.mesa.map(m=>["x"+m.id,false]))}))}>Desmarcar</button><span className="text-[#9b968e] pb-3 tabular-nums">{sel.length} marcado(s)</span></div>
-     <label className="flex items-center gap-2 min-h-[36px]"><input type="checkbox" checked={st.pular!==false} onChange={e=>up({pular:e.target.checked})}/> Pular criaturas com 0 PV</label>
-     <label className="flex items-center gap-2 min-h-[36px]"><input type="checkbox" checked={st.rdOn!==false} onChange={e=>up({rdOn:e.target.checked})}/> Descontar RD no valor digitado (atalhos são diretos)</label>
-     <div className="flex flex-wrap gap-1.5"><button className={BTN} onClick={proxRod}>Próxima rodada</button><button className={BTN} onClick={()=>iniciativa(false)}>Rolar (todos)</button><button className={BTN} onClick={()=>{up({turno:null});say("Turno zerado.")}}>Zerar turno</button><button className={BTN+" text-[#b91c1c]"} onClick={async()=>await UI.confirm("Limpar a mesa?")&&up({mesa:[],rod:1,turno:null})}>Limpar mesa</button></div>
+     <h2 className="text-sm font-bold">Controles de combate</h2>
+     <label className={LB}>Alvo dos ataques<select className="min-h-[40px]" value={alvo} onChange={e=>setAlvo(e.target.value)}><option value="">— sem alvo —</option>{st.jog.map(j=><option key={j.id} value={j.id}>{j.f.nome||"Jogador"}</option>)}</select></label>
+     <label className={LB}>d20 dos inimigos<select className="min-h-[40px]" value={st.modo} onChange={e=>up({modo:e.target.value})}><option value="n">Normal</option><option value="v">Vantagem</option><option value="d">Desvantagem</option></select></label>
+     <div className="border-t border-[#27272a] pt-2">
+      {chk(st.auto,v=>up({auto:v}),"Aplicar dano no PV do alvo")}
+      {chk(st.comp,v=>up({comp:v}),"Modo compacto")}
+      {chk(st.pular!==false,v=>up({pular:v}),"Pular criaturas com 0 PV")}
+      {chk(st.rdOn!==false,v=>up({rdOn:v}),"Descontar RD no valor digitado")}
+     </div>
+     <div className="border-t border-[#27272a] pt-2 space-y-2"><div className={G}>Dano em vários ({sel.length} marcados)</div>
+      <input type="number" aria-label="Dano em vários" className={"w-full min-h-[40px] "+NI} placeholder="valor" value={ui.vl??""} onChange={e=>U("vl",e.target.value)}/>
+      <div className="grid grid-cols-2 gap-1.5"><button className={BTN} onClick={()=>{danoLote(sel,num(ui.vl),true);U("vl","")}}>Com RD</button><button className={BTN} onClick={()=>{danoLote(sel,num(ui.vl),false);U("vl","")}}>Direto</button><button className={BTN} onClick={()=>marcar(true)}>Marcar todos</button><button className={BTN} onClick={()=>marcar(false)}>Desmarcar</button></div></div>
+     <div className="border-t border-[#27272a] pt-2 space-y-2"><div className={G}>Rodada</div>
+      <div className="grid grid-cols-2 gap-1.5"><button className={BTN} onClick={proxRod}>Próxima rodada</button><button className={BTN} onClick={()=>iniciativa(false)}>Rolar (todos)</button><button className={BTN} onClick={()=>{up({turno:null});say("Turno zerado.")}}>Zerar turno</button><button className={BTN+" text-[#b91c1c]"} onClick={async()=>await UI.confirm("Limpar a mesa?")&&up({mesa:[],rod:1,turno:null})}>Limpar mesa</button></div></div>
     </div>
    </aside>
-  </section>}
+  </section>})()}
   </>}
  </div></div>}
