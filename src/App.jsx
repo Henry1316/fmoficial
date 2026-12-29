@@ -9,6 +9,7 @@ import {calcularBonus,APTS,ALVOS_BONUS,CATS_EXTRA} from './utils/bonus.js';
 import Nucleos,{ehMutante,integridade} from './components/Nucleos.jsx';
 import {novoId} from './utils/id.js';
 import {ContaPainel} from './components/ContaPainel.jsx';
+import ConviteCampanha from './components/ConviteCampanha.jsx';
 import {Mestre} from './pages/Mestre.jsx';
 import {UI} from './components/UI.jsx';
 import renderCombate from './pages/Combate.jsx';
@@ -138,7 +139,7 @@ export default function App(){
   return <div className="space-y-4"><div className="grid grid-cols-2 gap-1 p-1 bg-fm-sf border border-fm-lin rounded-full">{[["ataques","Ataques"],["shiki","Shikigamis"+(n?" ("+n+")":"")]].map(([k,t])=><button key={k} onClick={()=>setFm({...fm,cs:k})} className={"min-h-[44px] rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(cs===k?"bg-fm-acc text-white":"text-gray-300 hover:bg-fm-sf2")}>{t}</button>)}</div>{cs==="shiki"?Shiki():Combate()}</div>};
  const defFe=(nv,tipo)=>{const T=FEIT[nv];return{custo:tipo==="marcial"?0:T[1],alcance:T[5]+" m",area:tipo==="area"&&T[6]?T[6]+" m":"",dano:tipo==="tr"?T[2]:tipo==="atq"?T[3]:tipo==="area"?(T[4]||T[2]):tipo==="cura"&&CURA[nv]?CURA[nv][0]:"",rec:tipo==="marcial"?"Estamina":"PE"}};
  const addSp=(b)=>set("spells",[...f.spells,{...b,classe:classeDe(b),id:novoId(),fonte:b.fonte||"livro"}]);
- const Feiticos=(...args)=>renderFeiticos({nivel,f,meio,M,fm,set,mostrar,setTab,setFm,rd,atacar,B,PRI,addSp,nf,BTN,setNf,defFe,CARD,campo,uv,setU},...args);
+ const Feiticos=(...args)=>renderFeiticos({nivel,f,meio,M,fm,set,setF,mostrar,setTab,setFm,rd,atacar,B,PRI,addSp,nf,BTN,setNf,defFe,CARD,campo,uv,setU},...args);
 
  const Inventario=(...args)=>renderInventario({fm,nivel,set,f,M,meio,B,atacar,ocup,limite,CARD,imposs,sobre,bonUni,setFm,PRI,upd,DiceBtn},...args);
 
@@ -174,6 +175,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   <Topbar usuario={user} onMenu={()=>setMenu(true)} onInicio={()=>setTela("inicio")} onEntrar={entrar} onPersonagens={()=>setTela("personagens")}/>
   <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
   {PainelConta}
+  <ConviteCampanha user={user} nuvem={nuvem} f={f} disponivel={disponivel} onConta={()=>setConta(true)}/>
   {user&&f.campanha&&tela!=="campanhas"&&<AvisoRolagens codigo={f.campanha} uid={user.uid}/>}
   {nuvem.mestre.aviso&&<div role="alert" className="fixed left-3 right-3 top-[68px] z-50 mx-auto max-w-2xl rounded-[2px] border border-[#27272a] border-l-4 border-l-fm-acc bg-[#121214] p-4 text-sm text-[#f2efe9] font-['IBM_Plex_Sans',sans-serif]">
    <p className="break-words"><b>O Mestre alterou sua ficha:</b> {nuvem.mestre.aviso.resumo}</p>

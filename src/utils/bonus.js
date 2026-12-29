@@ -28,6 +28,13 @@ const CAT_CHAVE={treino:"Treinamento",aliado:"Aliado",anat:"Anatomia",item:"Item
 const ALVO_BASE={"PV":"pv","PE":"pe","Estamina":"est","Defesa":"defesa","Deslocamento":"desloc","Iniciativa":"iniciativa","Atenção":"atencao"};
 const r1=x=>Math.round(x*10)/10;
 
+// Atributo da Defesa do Restringido: escolha salva ou, sem escolha, o maior entre FOR e CON.
+export function attrRestr(f){
+ if(f.defAttrRestr==="FOR"||f.defAttrRestr==="CON")return f.defAttrRestr;
+ const a=f.attrs||{};
+ return num(a.CON??10)>num(a.FOR??10)?"CON":"FOR";
+}
+
 export function calcularBonus(f,nivel,B){
  f=f||{};
  nivel=Math.max(1,Math.min(20,num(nivel)||1));
@@ -69,6 +76,9 @@ export function calcularBonus(f,nivel,B){
   else if(ALVO_BASE[a])add(a,v,og,ch,cat);
  });
 
+ // Perícias que um bônus automático já tornou treinadas (evita somar BT duas vezes).
+ const treinadas=new Set();
+
  // ---- 1) Treinamentos -------------------------------------------------
  // Fase 1: aptidões sem pré-requisito, incluindo as de itens (para que as fases seguintes enxerguem o nível efetivo)
  aplicar(true);
@@ -95,7 +105,7 @@ export function calcularBonus(f,nivel,B){
   if(e>=1){
    if(!p)pedir("Perícia: ?",T(l,1),C(l),"Treinamento de Perícia: escolha a perícia (Evolução > Interlúdio e Treinamento).");
    else{let g=grau(p);
-    add("Perícia: "+p,g===0?B:1,T(l,1)+(g===0?" · treinado":" · +1 (já treinada)"),C(l));if(g===0)g=1;
+    add("Perícia: "+p,g===0?B:1,T(l,1)+(g===0?" · treinado":" · +1 (já treinada)"),C(l));if(g===0){g=1;treinadas.add(p)}
     if(e>=3)add("Perícia: "+p,g<2?bonusGrau(2)-bonusGrau(g):2,T(l,3)+(g<2?" · mestre":" · +2 (já mestre)"),C(l))}}}
  {const l="Potencial Físico",e=E(l),rs=f.esp==="Restringido";
   if(e>=1)gate(rs,"especialização Restringido","Estamina",2,T(l,1),C(l));
@@ -128,11 +138,14 @@ export function calcularBonus(f,nivel,B){
    if(k==="Braços Extras")add("Perícia: Prestidigitação",2,og,ch);
    else if(k==="Desenvolvimento Exagerado")add("PV",nivel,og+" (+1 por nível)",ch);
    else if(k==="Instinto Sanguinário"){add("Iniciativa",B,og,ch);add("Atenção",B,og+" (em combate)",ch)}
-   else if(k==="Olhos Sombrios")add("Perícia: Percepção",(grau("Percepção")===0?B:0)+2,og+(grau("Percepção")===0?" (treinado +2)":" (+2)"),ch);
+   else if(k==="Olhos Sombrios"){const nova=grau("Percepção")===0&&!treinadas.has("Percepção");add("Perícia: Percepção",(nova?B:0)+2,og+(nova?" (treinado +2)":" (+2)"),ch)}
    else if(k==="Pernas Extras")add("Deslocamento",4.5,og,ch);
    else if(k==="Corpo Especializado")pedir("Perícia: ?",og,ch,"Corpo Especializado: +1d4 em uma perícia à sua escolha; role o dado manualmente.");
   });
  }
+
+ // ---- Restrito pelos Céus (Restringido, p. 114) -----------------------
+ if(f.esp==="Restringido")add("Defesa",Math.min(nivel,Math.max(0,M(attrRestr(f)))),"Restrito pelos Céus","restr","Especialização");
 
  // ---- 4) Itens equipados e Bônus extras (demais alvos) -------------------------------
  aplicar(false);

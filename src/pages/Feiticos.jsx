@@ -6,7 +6,7 @@ import {UI} from '../components/UI.jsx';
 import {DB} from '../data/index.js';
 
 export default function renderFeiticos(ctx,...args){
- const {nivel,f,meio,M,fm,set,mostrar,setTab,setFm,rd,atacar,B,PRI,addSp,nf,BTN,setNf,defFe,CARD,campo,uv,setU}=ctx;
+ const {nivel,f,meio,M,fm,set,mostrar,setTab,setFm,setF,rd,atacar,B,PRI,addSp,nf,BTN,setNf,defFe,CARD,campo,uv,setU}=ctx;
  const SEL="bg-fm-sf rounded-lg p-1 min-h-[36px]",NUM="w-12 no-spin !px-1 text-center tabular-nums bg-fm-sf rounded-lg p-1",CALC="bg-fm-sf2 rounded-xl p-3 text-xs",RES="bg-fm-sf rounded-lg p-3",SUM="cursor-pointer min-h-[44px] flex items-center font-semibold text-sm",LB="flex flex-col gap-1",SB=BTN+" min-h-[36px] min-w-[36px]";
  const DOMX={
 "Amplificação de Técnica: Aumento de Dano":[["+1 dado e +5 de dano fixo","+2 dados e +5 de dano fixo","+3 dados e +10 de dano fixo","+4 dados e +10 de dano fixo","+5 dados e +15 de dano fixo"],"Vale em todos os feitiços usados dentro da expansão."],
@@ -63,6 +63,19 @@ const Feiticos=()=>{
    return sp.tipo==="alma"?Math.floor(base/2):base;
   };
   const danoComCA=(d,ca)=>ca&&d?String(d).trim()+(ca>0?"+":"")+ca:d;
+  // Múltiplos Disparos é reconhecido pela nota que "Personalizar feitiço de dano" grava na descrição (vale para fichas já salvas).
+  const multiD=sp=>{
+   if(!sp||sp.tipo!=="atq")return null;
+   const m=String(sp.d||"").match(/\[Personalização:[^\]]*?Múltiplos Disparos[^\]]*?(\d+) disparos de \d+d\d+[^\]]*?concentrado em um alvo: (\d+d\d+)/);
+   if(!m)return null;
+   const n=+m[1],x=String(sp.dano||"").trim().match(/^(\d+)d(\d+)$/);
+   return {n,conc:x?(+x[1]*n)+"d"+x[2]:m[2]};
+  };
+  // Estamina e PE saem numa única atualização, calculada sobre o estado mais recente da ficha.
+  const gastar=(custoEst,custoPE)=>setF(p=>{
+   if((custoEst&&p.est[0]<custoEst)||(custoPE&&p.pe[0]<custoPE))return p;
+   return {...p,...(custoEst?{est:[p.est[0]-custoEst,p.est[1]]}:{}),...(custoPE?{pe:[p.pe[0]-custoPE,p.pe[1]]}:{})};
+  });
   const escM=(txt,mult)=>{const m=String(txt||"").match(/(\d+(?:[.,]\d+)?)\s*m/i);if(!m)return null;const v=parseFloat(m[1].replace(",","."))*mult;return String(Math.round(v*10)/10).replace(".",",")+" m"};
   const us=(id,pt)=>set("spells",f.spells.map(x=>x.id===id?{...x,...pt}:x));
   
@@ -85,21 +98,23 @@ const Feiticos=()=>{
    if(df.rapido&&fundApr.includes("rapido")&&nivel>=6&&/Completa|Comum/i.test(sp.acao||"")){const p=nvSp===0?1:2*nvSp;extraPE+=p;const ac2=/Completa/i.test(sp.acao||"")?"Ação Completa → Ação Comum":"Ação Comum → Ação Bônus";dfNotas.push("Feitiço Rápido ("+ac2+" · +"+p+" PE · 1x/rodada)");dfAtivos.push("rapido")}
    if(pk==="pe"){
     if(f.pe[0]<c+extraPE){mostrar({nome:sp.n,semD20:true,semTotal:true,total:0,partes:[],tag:"PE INSUFICIENTE",linhas:["Você tem "+f.pe[0]+" PE e o custo total é "+(c+extraPE)+(extraPE?" ("+c+" + "+extraPE+" de Fundamentos)":"")+". Nada foi gasto."]});return}
-    set("pe",[f.pe[0]-c-extraPE,f.pe[1]]);
+    gastar(0,c+extraPE);
    }else{
     if(pool[0]<c){mostrar({nome:sp.n,semD20:true,semTotal:true,total:0,partes:[],tag:"ESTAMINA INSUFICIENTE",linhas:["Você tem "+pool[0]+" e o custo é "+c+". Nada foi gasto."]});return}
     if(extraPE&&f.pe[0]<extraPE){mostrar({nome:sp.n,semD20:true,semTotal:true,total:0,partes:[],tag:"PE INSUFICIENTE",linhas:["Você tem "+f.pe[0]+" PE e o Domínio dos Fundamentos custa "+extraPE+" PE. Nada foi gasto."]});return}
-    set(pk,[pool[0]-c,pool[1]]);if(extraPE)set("pe",[f.pe[0]-extraPE,f.pe[1]]);
+    gastar(c,extraPE);
    }
    if(dfAtivos.length)setFm({...fm,df:{cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false}});
    const cdEf=cd+cdBon;
    const ex=["Custo: "+c+" "+(pk==="est"?"Estamina":"PE")+(extraPE?" + "+extraPE+" PE (Fundamentos)":""),...dfNotas];
-   if(sp.tipo==="inv"){const x=parseShiki(sp),jaTem=(f.shiki||[]).filter(y=>y.base===sp.n).length;set("shiki",[...(f.shiki||[]),{...x,base:sp.n,n:sp.n+(jaTem?" ("+(jaTem+1)+")":"")}]);setTab("combate");setFm({...fm,cs:"shiki"});return}
+   if(sp.tipo==="inv"){const x=parseShiki(sp),jaTem=(f.shiki||[]).filter(y=>y.base===sp.n).length;set("shiki",[...(f.shiki||[]),{...x,base:sp.n,n:sp.n+(jaTem?" ("+(jaTem+1)+")":"")}]);setTab("combate");setFm({...fm,cs:"shiki",...(dfAtivos.length?{df:{cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false}}:{})});return}
    if(sp.tipo==="tec"||sp.tipo==="dom"){const dd=[...new Set(sp.d.match(/\d+d\d+(?:\s?[+-]\s?\d+)?/g)||[])].slice(0,4).map(x=>{const r=rd(x.replace(/\s/g,""),false);return x+" → "+r.tot+"  "+r.txt.slice(Math.max(0,r.txt.indexOf("[")))});const ex2=[...ex,...(sp.reg?[sp.reg]:[]),...(trmTec?["CD "+cdEf+" — TR de "+trmTec[1]]:[]),...dd];
     if(atqTec)atacar("Técnica: "+sp.n,[["Mod. "+f.chave,M(f.chave)],["½ Nível",meio],["Treinamento",B],...(atqBon?[["Feitiço Preciso",atqBon]]:[])],null,f.margem,ex2);
     else mostrar({nome:"Técnica: "+sp.n,semD20:true,semTotal:true,total:0,partes:[],linhas:ex2.length>1?ex2:[...ex2,"Efeito aplicado. Veja a descrição."]});return}
    const ca=["atq","tr","area","alma"].includes(sp.tipo)?bonCA(sp):0;
-   const exCA=ca?[...ex,"Conjuração Aprimorada: "+(ca>0?"+":"")+ca+(sp.tipo==="alma"?" (metade por Dano na Alma)":"")]:ex;
+   const md=ehET?multiD(sp):null,sCA=ca?(ca>0?"+":"")+ca:"";
+   const exCA=md?[...ex,"Múltiplos Disparos: "+md.n+" disparos · esta rolagem vale para 1 disparo",...(ca?["Conjuração Aprimorada: "+sCA+" por disparo","Por disparo: "+danoComCA(sp.dano,ca),"Disparo concentrado (um alvo): "+danoComCA(md.conc,ca)+" — Conjuração Aprimorada "+sCA+" aplicada apenas uma vez"]:[])]
+    :ca?[...ex,"Conjuração Aprimorada: "+sCA+(sp.tipo==="alma"?" (metade por Dano na Alma)":"")]:ex;
    if(sp.tipo==="atq")atacar("Feitiço: "+sp.n,[["Mod. "+f.chave,M(f.chave)],["½ Nível",meio],["Treinamento",B],...(atqBon?[["Feitiço Preciso",atqBon]]:[])],danoComCA(sp.dano,ca),f.margem,exCA);
    else if(sp.tipo==="tr"||sp.tipo==="area"){const r=rd(danoComCA(sp.dano,ca),false);mostrar({nome:"Feitiço: "+sp.n,semD20:true,total:r.tot,partes:[],linhas:[...exCA,"CD "+cdEf+" — TR de "+(sp.tr||"Fortitude")+": "+(sp.nv===0?"sucesso anula o dano":"sucesso reduz o dano à metade"),r.txt]})}
    else if(sp.tipo==="alma"&&sp.dano){const r=rd(danoComCA(sp.dano,ca),false);mostrar({nome:"Dano na Alma: "+sp.n,semD20:true,total:r.tot,partes:[],linhas:[...exCA,"Ignora PV temporários e RD; reduz vida máxima, atual e Integridade.",r.txt]})}
@@ -107,6 +122,7 @@ const Feiticos=()=>{
    else mostrar({nome:"Feitiço: "+sp.n,semD20:true,semTotal:true,total:0,partes:[],linhas:[...ex,sp.d||"Efeito aplicado.","CD "+cdEf+" (se exigir TR)"]})};
   const Linha=(b,mine)=>{const cl=classeDe(b),rt=b.rec==="Estamina"?"EST":"PE",pas=b.tipo==="passiva",nvT=b.tipo==="inv"?(b.grau||"Invocação"):b.tipo==="dom"?"Expansão":b.nv===6?"Técnica Máxima":"Nível "+(FEIT[b.nv]?FEIT[b.nv][0]:b.nv);
    const ca=["atq","tr","area","alma"].includes(b.tipo)?bonCA(b):0;
+   const md=ehET&&ca?multiD(b):null;
    const info=[["Conjuração",b.acao],["Alcance",b.alcance],["Alvo",b.alvo],["Duração",b.dur],["Área",b.area],["Observação",b.reg]].filter(x=>x[1]);
    return <details key={b.id} className="group bg-fm-sf border border-fm-lin rounded-xl">
    <summary className="cursor-pointer flex items-center justify-between gap-2 p-3 min-h-[44px] list-none">
@@ -120,8 +136,13 @@ const Feiticos=()=>{
      {b.tec&&<span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px]">{b.tec}</span>}
      <span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px] tabular-nums">{nvT}</span>
      <span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px]">{TIPOT[b.tipo]||b.c}</span>
-     {ca!==0&&<span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px] text-fm-acc2 tabular-nums">Conj. Aprimorada {ca>0?"+":""}{ca}</span>}
+     {ca!==0&&<span className="px-2 py-0.5 rounded-full bg-fm-sf2 text-[11px] text-fm-acc2 tabular-nums">Conj. Aprimorada {ca>0?"+":""}{ca}{md?" por disparo":""}</span>}
     </div>
+    {md&&<div className="bg-fm-sf2 rounded-lg p-3 text-xs text-fm-acc2 space-y-1 tabular-nums">
+     <p><b>Por disparo ({md.n} disparos):</b> {danoComCA(b.dano,ca)}</p>
+     <p><b>Disparo concentrado (um alvo):</b> {danoComCA(md.conc,ca)}</p>
+     <p className="text-gray-400">No disparo concentrado, a Conjuração Aprimorada ({ca>0?"+":""}{ca}) é aplicada apenas uma vez.</p>
+    </div>}
     {info.length>0&&<dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs bg-fm-sf2 rounded-lg p-3">{info.map(([a,v])=><div key={a}><dt className="inline text-gray-500">{a}: </dt><dd className="inline text-gray-200">{v}</dd></div>)}</dl>}
     <p className="leading-relaxed whitespace-pre-line">{b.d}</p>
     {mine&&<div className="space-y-3 text-xs text-gray-400 border-t border-fm-lin pt-3">

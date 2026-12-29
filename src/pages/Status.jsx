@@ -1,8 +1,9 @@
 import React from 'react';
+import {lerPP} from '../utils/especializacoes.js';
 
 export default function renderStatus(ctx,...args){
  const {bn,Avatar,f,nivel,temEnergiaReversa,set,preparoMax,almaPen,almaCusto,estadoAlma,defesa,setLv}=ctx;
- const V=k=>f[k]||[0,0],MX=k=>k==="pp"?preparoMax:bn&&k==="pv"?bn.pvMax:bn&&k==="pe"?bn.peMax:bn&&k==="est"?bn.estMax:V(k)[1],CUR=k=>Math.min(V(k)[0],MX(k));
+ const V=k=>k==="pp"?[lerPP(f.pp,preparoMax),preparoMax]:f[k]||[0,0],MX=k=>k==="pp"?preparoMax:bn&&k==="pv"?bn.pvMax:bn&&k==="pe"?bn.peMax:bn&&k==="est"?bn.estMax:V(k)[1],CUR=k=>Math.min(V(k)[0],MX(k));
  const recursos=[
   ["PV","pv","#ef4444"],
   f.esp==="Restringido"?["EST","est","#f59e0b"]:["PE","pe","#8b5cf6"],
@@ -21,9 +22,9 @@ export default function renderStatus(ctx,...args){
    {recursos.map(([l,k,c])=><span key={k} className="flex items-center justify-between gap-1 bg-fm-sf2 rounded-full pl-2.5 pr-1 py-0.5 sm:justify-start sm:pl-3">
     <b className="text-xs sm:text-sm" style={{color:c}}>{l}</b>
     <span className="flex items-center gap-0.5 sm:gap-1">
-     <button aria-label={"Diminuir "+l} className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-fm-lin hover:bg-fm-acc/30 transition-colors" onClick={()=>set(k,[Math.max(0,CUR(k)-1),V(k)[1]])}>−</button>
+     <button aria-label={"Diminuir "+l} className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-fm-lin hover:bg-fm-acc/30 transition-colors" onClick={()=>set(k,k==="pp"?Math.max(0,CUR(k)-1):[Math.max(0,CUR(k)-1),V(k)[1]])}>−</button>
      <b className="min-w-[2.9rem] sm:min-w-[3.5rem] text-center text-xs sm:text-sm tabular-nums">{CUR(k)}/{MX(k)}</b>
-     <button aria-label={"Aumentar "+l} className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-fm-lin hover:bg-fm-acc/30 transition-colors" onClick={()=>set(k,[Math.min(MX(k),CUR(k)+1),k==="pp"?preparoMax:V(k)[1]])}>+</button>
+     <button aria-label={"Aumentar "+l} className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-fm-lin hover:bg-fm-acc/30 transition-colors" onClick={()=>set(k,k==="pp"?Math.min(MX(k),CUR(k)+1):[Math.min(MX(k),CUR(k)+1),V(k)[1]])}>+</button>
     </span>
    </span>)}
   </div>
