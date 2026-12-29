@@ -83,7 +83,7 @@ const Feiticos=()=>{
   const marcarAcao=(acao,rapido)=>{
    let a=String(acao||"");
    if(rapido)a=/Completa/i.test(a)?"Comum":"Bônus";
-   const ks=/Completa/i.test(a)?["comum","mov"]:/Comum/i.test(a)?["comum"]:/Bônus/i.test(a)?["bonus"]:/Reação/i.test(a)?["reacao"]:/Movimento/i.test(a)?["mov"]:[];
+   const ks=/Completa/i.test(a)?["comum","bonus"]:/Comum/i.test(a)?["comum"]:/Bônus/i.test(a)?["bonus"]:/Reação/i.test(a)?["reacao"]:/Movimento/i.test(a)?["mov"]:[];
    if(ks.length)setF(p=>({...p,acoes:{...(p.acoes||{}),...Object.fromEntries(ks.map(k=>[k,true]))}}));
   };
   const conj=(sp)=>{

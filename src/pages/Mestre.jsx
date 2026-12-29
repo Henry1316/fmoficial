@@ -132,7 +132,7 @@ const setJ=(id,fn)=>up({jog:st.jog.map(j=>j.id===id?{...j,...fn(j)}:j)});
  // Feed somente leitura. Ignora rolagens do Mestre gravadas por versões anteriores.
  const feedJog=feed.filter(r=>r.origem!=="mestre");
  const al=st.jog.find(j=>j.id===alvo);
- const atacar=m=>{const a=d20m(),tot=a+m.s.ac,df=al?mpdados(al.f).def:null,cr=a===20,hit=a===20||(a!==1&&df!==null&&tot>df),dg=rolaExpr(m.s.dado,cr);
+ const atacar=m=>{const a=d20m(),tot=a+m.s.ac,df=al?mpdados(al.f).def:null,cr=a===20,hit=a===20||(a!==1&&df!==null&&tot>=df),dg=rolaExpr(m.s.dado,cr);
   const info={titulo:m.nome+" — Ataque",formula:"d20 "+sg(m.s.ac),total:tot,dado:a};
   rol(m.nome+" ataca"+(al?" "+(al.f.nome||"jogador"):"")+": d20 "+a+" "+sg(m.s.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(a===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" ("+dg.txt+")",info)};
 const teste=(m,nome,b)=>{const x=d20v(st.modo);rol(m.nome+" — "+nome+": d20 "+x.r+x.t+" "+sg(b)+" = "+(x.r+b),{titulo:m.nome+" — "+nome,formula:"d20 "+sg(b),total:x.r+b,dado:x.r})};
@@ -141,7 +141,7 @@ const teste=(m,nome,b)=>{const x=d20v(st.modo);rol(m.nome+" — "+nome+": d20 "+
 const regen=m=>{const k=m.s.regen||0;if(!k)return;const c=k*mod(m.s.a.CON),g=m.dmOn?Math.floor(c/2):c,pv=Math.min(m.s.pvMax,m.pv+g);setM(m.id,()=>({pv,pe:Math.max(0,(m.pe??m.s.pe)-4),...(pv>0?{dmOn:false,final:false,neg:0}:{})}));say(m.nome+" regenera "+g+" PV"+(m.dmOn?" (metade: Desafiando a Morte)":"")+" (−4 PE).")};
 const usar=(m,a)=>{const c=macao(m.s,a),dadoEf=dadoAcao(m.s,a,c),ac=a.tipo==="acerto"||a.tipo==="fisica"||a.tipo==="arma";let t=m.nome+" usa "+a.n+(al?" em "+(al.f.nome||"jogador"):""),aplic=0;
   const titulo=m.nome+" — "+a.n;let info;
-  if(ac){const x=d20v(st.modo),r=x.r,tot=r+c.ac,df=al?mpdados(al.f).def:null,cr=r===20,hit=cr||(r!==1&&df!==null&&tot>df),dg=rolaExpr(dadoEf,cr);
+  if(ac){const x=d20v(st.modo),r=x.r,tot=r+c.ac,df=al?mpdados(al.f).def:null,cr=r===20,hit=cr||(r!==1&&df!==null&&tot>=df),dg=rolaExpr(dadoEf,cr);
    t+=": d20 "+r+x.t+" "+sg(c.ac)+" = "+tot+(df!==null?" vs Defesa "+df+(r===1?" — DESASTRE":hit?" — ACERTA":" — ERRA"):"")+(cr?" (CRÍTICO)":"")+" · Dano "+dg.t+" "+(a.dano||"")+" ("+dg.txt+")";
    info={titulo,formula:"d20 "+sg(c.ac),total:tot,dado:r};
    if(al&&hit)aplic=dg.t}
@@ -365,7 +365,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs">{ATTRS.map(([k])=><div key={k} className={TILE}><div className="text-[#9b968e]">{k}</div><b className="tabular-nums">{s.a[k]}</b> <span className="text-[#f2efe9] tabular-nums">{sg(mod(s.a[k]))}</span></div>)}</div>
    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9b968e] tabular-nums">{[["PV",s.pvMax],[s.restrito?"Estamina":"PE",s.restrito?s.est:s.pe],["Defesa",s.def],["RD",s.rd+(s.ig?" (ignora "+s.ig+")":"")],["Acerto",sg(s.ac)],["CD",s.cd],["Atenção",s.aten],["Iniciativa",sg(s.ini)],["Desl.",s.desl+" m"],["Guarda",s.guarda],["Ações",s.acoes],["Dotes",s.dotes]].map(([l,x])=><span key={l}>{l} <b className="text-[#f2efe9]">{x}</b></span>)}</div>
    <div className="text-xs text-[#9b968e] tabular-nums">TR: {MTRS.map(([n])=>n+" "+sg(s.tr[n])).join(" · ")}</div>
-   <div className="text-xs text-[#f2efe9]">Regra de acerto: a rolagem de ataque precisa ser maior que a Defesa do alvo; resultado igual não acerta.</div>
+   <div className="text-xs text-[#f2efe9]">Regra de acerto: a rolagem de ataque precisa ser igual ou maior que a Defesa do alvo.</div>
    <details className="text-xs text-[#9b968e]"><summary className="cursor-pointer min-h-[36px] flex items-center text-[#f2efe9]">Habilidades de origem</summary><ul className="list-disc pl-5 space-y-0.5 mt-1">{s.traits.map((t,i)=><li key={i}>{t}</li>)}</ul></details>
    <div className="flex flex-wrap items-center gap-1 text-xs">{(()=>{const q=mquota(s);return [["Ações comuns",q.com],["Bônus",q.rap],["Características",q.car],["Dotes",q.dot],["Treinamentos",q.trn]].map(([l,t])=><span key={l} className="px-2 py-0.5 rounded-[2px] bg-[#0b0b0c] tabular-nums">{l} <b>0/{t}</b></span>)})()}<span className="text-[#9b968e]">{(fl.pre||[]).length>0?(fl.pre||[]).length+" técnica(s) escolhida(s) no passo 5.":"Sem técnicas: escolha no passo 5 ou na mesa."}</span></div>
    <div className="flex flex-wrap items-end gap-3 text-sm"><label className={LB}>Qtd<input type="number" min="1" max="12" className={"w-14 min-h-[44px] "+NI} value={fl.qtd} onChange={e=>setFl({...fl,qtd:Math.max(1,Math.min(12,num(e.target.value)||1))})}/></label>

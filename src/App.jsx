@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react';
-import {dicaSigla} from './data/dicas.js';
+import {dicaSigla,dicaPericia,dicaTR,TERMOS} from './data/dicas.js';
 import {lerPP} from './utils/especializacoes.js';
 import {load,salvar,KEY} from './utils/storage.js';
 import {useAuth} from './hooks/useAuth.js';
@@ -38,15 +38,13 @@ import {registrarRolagem} from './services/fichasService.js';
 const WZ0={passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1};
 
 // Dicas automáticas: ao passar o mouse, um texto curto com sigla ou rótulo conhecido ganha title. Vale para todas as abas da ficha.
-const DICAS_EXTRAS={FOR:"Força (atributo).",DES:"Destreza (atributo).",CON:"Constituição (atributo).",INT:"Inteligência (atributo).",SAB:"Sabedoria (atributo).",PRE:"Presença (atributo).",
- "Atenção":"Atenção: 10 + mod. SAB + ½ nível + Percepção e bônus.","Iniciativa":"Iniciativa: mod. DES + outros e bônus. Define a ordem dos turnos.","Deslocamento":"Deslocamento: quantos metros você se move.","Exaustão":"Exaustão: cada ponto dá −1 nas rolagens de d20.","Alma":"Integridade da Alma: quanto menor, maiores as penalidades."};
 const APELIDOS={Def:"DEF",Defesa:"DEF",Estamina:"EST",Treino:"BT",Treinamento:"BT",Mod:"MOD"};
 function dicaAuto(e){
  const el=e.target;if(!el||!el.getAttribute||["INPUT","SELECT","TEXTAREA","OPTION"].includes(el.tagName))return;
  const dono=el.closest("[title]");if(dono&&!dono.hasAttribute("data-dica"))return;
  const txt=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join(" ").trim();
  if(!txt||txt.length>60)return;
- const ds=[...new Set((txt.match(/[A-Za-zÀ-ÿ]+/g)||[]).map(w=>{const k=APELIDOS[w]||w;return DICAS_EXTRAS[k]||(k===k.toUpperCase()&&k.length>1||APELIDOS[w]?dicaSigla(k):"")}).filter(Boolean))].slice(0,3);
+ const ds=[...new Set((txt.match(/[A-Za-zÀ-ÿ]+/g)||[]).map(w=>{const k=APELIDOS[w]||w;return TERMOS[k]||(k===k.toUpperCase()&&k.length>1||APELIDOS[w]?dicaSigla(k):"")}).filter(Boolean))].slice(0,3);
  if(ds.length){el.setAttribute("title",ds.join("\n"));el.setAttribute("data-dica","")}
 }
 
@@ -137,7 +135,7 @@ export default function App(){
   const crit=dado>=(margem||20),total=dado+partes.reduce((t,x)=>t+x[1],0);
   const linhas=[...(extra||[])];
   if(dano){const r=rd(dano,crit);linhas.push("Dano se acertar"+(crit?" (crítico: dados ×2)":"")+": "+r.tot,r.txt)}
-  mostrar({nome,dado,dados:b===null?null:[a,b],modo,partes,total,linhas,tag:dado===20?"CRÍTICO — acerta sempre":crit?"CRÍTICO — acerta se superar a Defesa":dado===1?"DESASTRE — erra sempre; o alvo pode atacar você como reação":null});
+  mostrar({nome,dado,dados:b===null?null:[a,b],modo,partes,total,linhas,tag:dado===20?"CRÍTICO — acerta sempre":crit?"CRÍTICO — acerta se igualar ou superar a Defesa":dado===1?"DESASTRE — erra sempre; o alvo pode atacar você como reação":null});
  }
  const modAt=k=>M(k);
  const rolaDano=(nome,expr)=>{const r=rd(expr,false);mostrar({nome,semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
@@ -351,7 +349,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
     <h2 className="font-bold mb-2" title={dicaSigla("TR")}>Testes de Resistência</h2>
     <div className="space-y-1">
      {TRS.map(([n,a])=>{const g=f.graus["TR:"+n]||0,o=num(f.outros["TR:"+n]);
-      return <div key={n} title={"Teste de Resistência de "+n+"\n"+partesBase(a,g,o,bn.trs[n]).map(([l,v])=>l+" "+sg(v)).join("\n")} className="flex items-center gap-2 bg-fm-sf border border-fm-lin rounded-lg p-2">
+      return <div key={n} title={"Teste de Resistência de "+n+"\n"+dicaTR(n)+"\n"+partesBase(a,g,o,bn.trs[n]).map(([l,v])=>l+" "+sg(v)).join("\n")} className="flex items-center gap-2 bg-fm-sf border border-fm-lin rounded-lg p-2">
        <button onClick={()=>set("graus",{...f.graus,["TR:"+n]:(g+1)%3})} className={"text-[11px] w-20 rounded-full py-1 transition-colors "+(g===2?"bg-amber-500 text-black":g===1?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-400")}>{GRAUS[g]}</button>
        <div className="flex-1"><b>{n}</b> <span className="text-xs text-gray-400">({a})</span>{bn.trs[n]?<span className="text-[10px] text-fm-acc2"> auto {sg(bn.trs[n])}</span>:null}</div>
        <input type="number" title="Outros bônus" className="w-12 text-center tabular-nums" value={f.outros["TR:"+n]||0} onChange={e=>set("outros",{...f.outros,["TR:"+n]:e.target.value})}/>
@@ -378,7 +376,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
    <p className="text-xs text-gray-400 mb-2">Clique no grau para alternar Destreinado → Treinado → Mestre. Bônus = Mod. do atributo + ½ nível + treinamento (Mestre = 1,5× o bônus) + outros.</p>
    <div className="grid md:grid-cols-2 gap-1">
     {PERICIAS.map(([n,a,req,comp])=>{const g=f.graus[n]||0,o=num(f.outros[n]),bloq=req&&g===0;
-     return <div key={n} title={n+(bloq?" (exige treinamento)":"")+"\n"+partesBase(a,g,o,bn.pericias[n]).map(([l,v])=>l+" "+sg(v)).join("\n")} className="flex items-center gap-2 bg-fm-sf border border-fm-lin rounded-lg p-2">
+     return <div key={n} title={n+(bloq?" (exige treinamento)":"")+"\n"+dicaPericia(n)+"\n"+partesBase(a,g,o,bn.pericias[n]).map(([l,v])=>l+" "+sg(v)).join("\n")} className="flex items-center gap-2 bg-fm-sf border border-fm-lin rounded-lg p-2">
       <button onClick={()=>set("graus",{...f.graus,[n]:(g+1)%3})} className={"text-[11px] w-20 rounded-full py-1 transition-colors "+(g===2?"bg-amber-500 text-black":g===1?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-400")}>{GRAUS[g]}</button>
       <div className="flex-1 leading-tight"><b>{n}</b> <span className="text-xs text-gray-400">({a})</span>
        <div className="text-[10px] text-gray-500">{req?"requer treino ":""}{comp?"· complementar":""}{bn.pericias[n]?<span className="text-fm-acc2">{" · auto "+sg(bn.pericias[n])}</span>:null}</div></div>

@@ -73,7 +73,7 @@ export default function renderCombate(ctx,...args){
    return{id:it.id,src:"arma",nome:it.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:/\d+d\d+/.test(dn)?dn+(mod>=0?"+":"")+mod:"",margem:(it.crit&&it.crit!=="-"?num(it.crit):(f.margem||20))-((it.encs||[]).includes("Certeira")?1:0),sub:(it.s||"Arma")+(it.grau?" · "+it.grau+" grau":"")+" · "+attr+(hm?" · manual":""),extra:ex,raw:it}};
   const lista=[...f.itens.filter(i=>i.t==="arma"&&i.eq).map(infoArma),...f.ataques.map(infoCustom)];
   const marcar=(...ks)=>setF(p=>({...p,acoes:{...(p.acoes||{}),...Object.fromEntries(ks.map(k=>[k,true]))}}));
-  const acoesDe=d=>/^Ação Completa/i.test(d)?["comum","mov"]:/^Ação Comum/i.test(d)?["comum"]:/^Reação/i.test(d)?["reacao"]:[];
+  const acoesDe=d=>/^Ação Completa/i.test(d)?["comum","bonus"]:/^Ação Comum/i.test(d)?["comum"]:/^Reação/i.test(d)?["reacao"]:[];
   const testar=(x,acao="comum")=>{marcar(acao);atacar(x.nome,x.pb,x.dano,x.margem,x.extra)};
   const favs=l=>[...l].sort((a,b)=>!!b.raw.fav-!!a.raw.fav);
   const favoritar=x=>x.src==="arma"?upI(x.id,{fav:!x.raw.fav}):upA(x.id,{fav:!x.raw.fav});
