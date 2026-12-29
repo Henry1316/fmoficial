@@ -14,6 +14,7 @@ import {FichaMestreModal} from '../components/FichaMestreModal.jsx';
 import {Catalogo} from '../components/Catalogo.jsx';
 import {BTN as BOTAO,BTN_PRIMARIO,CORPO,TITULO} from '../components/estilo.js';
 import {capaDe,salvarCapaCampanha,ouvirRolagens} from '../services/fichasService.js';
+import EscudoMestre from '../components/EscudoMestre.jsx';
 
 const CAPA_LARGURA=800,CAPA_LIMITE=400*1024;
 
@@ -245,8 +246,8 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
 
   {vista==="mesa"&&<>
   <nav className="grid grid-cols-3 border-b border-[#27272a]">{[["jog","Jogadores ("+st.jog.length+")"],["bib","Biblioteca"],["mesa","Combate ("+st.mesa.length+")"]].map(([k,n])=><button key={k} onClick={()=>setTab(k)} aria-current={tab===k?"page":undefined} className={"min-h-[48px] border-b-[3px] text-xl font-bold transition-colors "+TITULO+" "+(tab===k?"border-[#b91c1c] bg-[#121214] text-[#f2efe9]":"border-transparent text-[#9b968e] hover:text-[#f2efe9]")}>{n}</button>)}</nav>
-  {tab!=="mesa"&&log.length>0&&<div className={CARD+" text-sm space-y-1"}><div className="text-[#f2efe9] font-semibold">{log[0]}</div>{log.slice(1,5).map((l,i)=><div key={i} className="text-[#9b968e] text-xs">{l}</div>)}{log.length>5&&<details className="text-xs text-[#9b968e]"><summary className="cursor-pointer min-h-[36px] flex items-center text-[#f2efe9]">Registro completo (<span className="tabular-nums">{log.length}</span>)</summary><div className="space-y-1 mt-1 max-h-64 overflow-auto">{log.slice(5).map((l,i)=><div key={i}>{l}</div>)}</div></details>}</div>}
-
+  <EscudoMestre />
+ {tab!=="mesa"&&log.length>0&&<div className={CARD+" text-sm space-y-1"}><div className="text-[#f2efe9] font-semibold">{log[0]}</div>{log.slice(1,5).map((l,i)=><div key={i} className="text-[#9b968e] text-xs">{l}</div>)}{log.length>5&&<details className="text-xs text-[#9b968e]"><summary className="cursor-pointer min-h-[36px] flex items-center text-[#f2efe9]">Registro completo (<span className="tabular-nums">{log.length}</span>)</summary><div className="space-y-1 mt-1 max-h-64 overflow-auto">{log.slice(5).map((l,i)=><div key={i}>{l}</div>)}</div></details>}</div>}
   {tab==="jog"&&<section className="space-y-3">
    <div className={CARD+" flex flex-wrap items-center justify-between gap-3"}><div className="min-w-0"><h2 className={H2}>Sala da campanha</h2><p className="mt-2 text-xs text-[#9b968e]">{user&&st.camp?"Passe o código aos jogadores. As fichas entram e se atualizam sozinhas.":"Crie ou escolha uma campanha para receber as fichas dos jogadores."}</p></div>
     <div className="flex flex-wrap items-center gap-2">{user&&st.camp?<><span className="text-xl tracking-[0.2em] tabular-nums">{st.camp}</span><button className={BTN} onClick={()=>copiar(st.camp)}>Copiar código</button><button className={BTN} onClick={()=>copiarLink(st.camp)}>Copiar link</button></>:<button className={PRI} onClick={()=>setContaM(true)}>{user?"Criar campanha":"Entrar na conta"}</button>}</div></div>
