@@ -139,3 +139,18 @@ export async function limparRolagens(codigo){
   if(q.size<400)return;
  }
 }
+
+// Iniciativa ao vivo: campo "iniciativa" do documento da campanha (o Mestre grava, os jogadores leem).
+// updateDoc mexe só nesse campo; null apaga.
+export async function publicarIniciativa(codigo,dados){
+ if(!db||!codigo)return;
+ await updateDoc(doc(db,"campanhas",codigo),{iniciativa:dados||deleteField()});
+}
+
+export function ouvirIniciativa(codigo,callback,aoFalhar=()=>{}){
+ if(!db||!codigo)return()=>{};
+ return onSnapshot(doc(db,"campanhas",codigo),d=>{
+  const i=d.exists()?d.data().iniciativa:null;
+  callback(i&&Array.isArray(i.fila)&&i.fila.length?i:null);
+ },aoFalhar);
+}

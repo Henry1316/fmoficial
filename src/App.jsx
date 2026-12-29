@@ -33,6 +33,7 @@ import Referencias from './components/Referencias.jsx';
 import AjudaModal from './components/AjudaModal.jsx';
 import LegalModal from './components/LegalModal.jsx';
 import {AvisoRolagens} from './components/FeedRolagens.jsx';
+import IniciativaBar from './components/IniciativaBar.jsx';
 import {registrarRolagem} from './services/fichasService.js';
 
 const WZ0={passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1};
@@ -249,6 +250,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   </header></Heroi>
 
  <div className="sticky top-[60px] z-30 bg-fm-bg/95 pb-1 pt-1 space-y-1">{Status()}
+  {user&&f.campanha&&<IniciativaBar codigo={f.campanha} uid={user.uid}/>}
   <nav className="navprinc grid grid-cols-5 gap-1 p-1 bg-fm-sf border border-fm-lin rounded-2xl" aria-label="Seções do site">
    {GRUPOS.map(g=>{const ativo=g.id===grupoAtual.id,alerta=g.id==="combate"&&f.pv[0]<=0;return <button key={g.id} onClick={()=>irTab(ativo?tab:g.tabs[0][0])} aria-current={ativo?"page":undefined} className={"relative min-h-[44px] px-1 rounded-xl text-[11px] sm:text-sm font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(ativo?"bg-fm-acc text-white":"text-gray-300 hover:bg-fm-sf2")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:NAVI[g.id]}}/><span>{g.nome}</span>{alerta&&<span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-red-500" title="PV 0: veja Vida e Alma"/>}</button>})}
    </nav>

@@ -13,7 +13,8 @@ import {DB} from '../data/index.js';
 import {FichaMestreModal} from '../components/FichaMestreModal.jsx';
 import {Catalogo} from '../components/Catalogo.jsx';
 import {BTN as BOTAO,BTN_PRIMARIO,CORPO,TITULO} from '../components/estilo.js';
-import {capaDe,salvarCapaCampanha,ouvirRolagens} from '../services/fichasService.js';
+import {capaDe,salvarCapaCampanha,ouvirRolagens,publicarIniciativa} from '../services/fichasService.js';
+import {montarIniciativa,planoIniciativa} from '../utils/iniciativa.js';
 import EscudoMestre from '../components/EscudoMestre.jsx';
 import {resumoCond} from '../data/dicas.js';
 
@@ -91,6 +92,13 @@ const DEF0={jog:[],mesa:[],rod:1,lib:[],turno:null,modo:"n",auto:true,comp:false
   return ouvirRolagens(campFeed,l=>{setFeed(l);setErroFeed("")},25,e=>setErroFeed("Não foi possível receber o feed: "+fbMsg(e)))},[campFeed,user&&user.uid]);
  const [tab,setTab]=useState("jog"),[log,setLog]=useState([]),[alvo,setAlvo]=useState(""),[ui,setUi]=useState({}),[fl,setFl]=useState({pat:"Comum",di:1,arq:"Lutador",tam:"Médio",qtd:1,nd:5,nome:"",ori:"Espírito Amaldiçoado",sub:"Comum",fr:MFR[2],ae:false});
  useEffect(()=>{salvar(MKEY,st)},[st]);
+ // Iniciativa ao vivo: grava só quando a versão pública muda (PV, notas e rolagens não disparam).
+ const iniPublica=montarIniciativa(st,{graus:MGR.map(g=>g[0]),patamares:MPAT}),iniTexto=JSON.stringify(iniPublica);
+ useEffect(()=>{if(!fbAtivo||!user||!st.camp)return;
+  const {gravar,publicada}=planoIniciativa(iniPublica,st.camp,st.iniCamp);
+  // A campanha anterior pode ter sido excluída: só a falha na atual é avisada.
+  gravar.forEach(([cod,dados])=>publicarIniciativa(cod,dados).catch(e=>{if(cod===st.camp)UI.toast("Iniciativa não enviada aos jogadores: "+fbMsg(e),"erro")}));
+  if(publicada!==(st.iniCamp||""))setSt(s=>({...s,iniCamp:publicada}))},[user&&user.uid,st.camp,iniTexto]);
  useEffect(()=>{if(!fbAtivo||!user||!st.camp)return;const nm=x=>(x||"").trim().toLowerCase();return onSnapshot(collection(db,"campanhas",st.camp,"jogadores"),sn=>{const novos=[];sn.forEach(d=>{const c=d.data();try{const fj=JSON.parse(c.dados);if(fj&&fj.attrs&&fj.pv)novos.push({uid:c.uid||d.id,at:c.atualizado||0,f:fj})}catch(e){}});if(!novos.length)return;setSt(s=>{const jog=[...s.jog];novos.forEach(n=>{const i=jog.findIndex(j=>j.uid===n.uid||(!j.uid&&nm(j.f.nome)&&nm(j.f.nome)===nm(n.f.nome)));if(i>=0){if((jog[i].cloudAt||0)<n.at)jog[i]={...jog[i],f:n.f,uid:n.uid,cloudAt:n.at}}else jog.push({id:muid(),f:n.f,uid:n.uid,cloudAt:n.at})});return {...s,jog}})},e=>say("Campanha: "+fbMsg(e)))},[user&&user.uid,st.camp]);
  const [vista,setVista]=useState("lista"),[camps,setCamps]=useState([]),[busca,setBusca]=useState(""),[buscando,setBuscando]=useState(false),[erroCamps,setErroCamps]=useState("");
  const up=p=>setSt(s=>({...s,...p})),say=t=>setLog(l=>[t,...l].slice(0,80)),U=(k,v)=>setUi(o=>({...o,[k]:v}));
@@ -480,6 +488,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
       {chk(st.comp,v=>up({comp:v}),"Modo compacto")}
       {chk(st.pular!==false,v=>up({pular:v}),"Pular criaturas com 0 PV")}
       {chk(st.rdOn!==false,v=>up({rdOn:v}),"Descontar RD no valor digitado")}
+      {campFeed&&chk(!!st.revelar,v=>up({revelar:v}),"Mostrar nomes dos inimigos aos jogadores")}
      </div>
      <div className="border-t border-[#27272a] pt-2 space-y-2"><div className={G}>Dano em vários ({sel.length} marcados)</div>
       <input type="number" aria-label="Dano em vários" className={"w-full min-h-[40px] "+NI} placeholder="valor" value={ui.vl??""} onChange={e=>U("vl",e.target.value)}/>
