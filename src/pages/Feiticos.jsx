@@ -1,6 +1,7 @@
 import React from 'react';
 import {num,parseShiki,classeDe} from '../utils/calc.js';
 import {FEIT,BADGE,TIPOT,CLASSES,BIB,ATTRS,COND_TR,CURA} from '../data/regras.js';
+import {dicaSigla} from '../data/dicas.js';
 import {ExecChip} from '../components/Visual.jsx';
 import {UI} from '../components/UI.jsx';
 import {DB} from '../data/index.js';
@@ -79,6 +80,12 @@ const Feiticos=()=>{
   const escM=(txt,mult)=>{const m=String(txt||"").match(/(\d+(?:[.,]\d+)?)\s*m/i);if(!m)return null;const v=parseFloat(m[1].replace(",","."))*mult;return String(Math.round(v*10)/10).replace(".",",")+" m"};
   const us=(id,pt)=>set("spells",f.spells.map(x=>x.id===id?{...x,...pt}:x));
   
+  const marcarAcao=(acao,rapido)=>{
+   let a=String(acao||"");
+   if(rapido)a=/Completa/i.test(a)?"Comum":"Bônus";
+   const ks=/Completa/i.test(a)?["comum","mov"]:/Comum/i.test(a)?["comum"]:/Bônus/i.test(a)?["bonus"]:/Reação/i.test(a)?["reacao"]:/Movimento/i.test(a)?["mov"]:[];
+   if(ks.length)setF(p=>({...p,acoes:{...(p.acoes||{}),...Object.fromEntries(ks.map(k=>[k,true]))}}));
+  };
   const conj=(sp)=>{
    const c=num(sp.custo),pk=sp.rec==="Estamina"?"est":"pe",pool=f[pk],nvSp=num(sp.nv);
    const trmTec=(sp.tipo==="tec"||sp.tipo==="dom")?sp.d.match(/teste de resistência de (\w+)/i):null;
@@ -104,6 +111,7 @@ const Feiticos=()=>{
     if(extraPE&&f.pe[0]<extraPE){mostrar({nome:sp.n,semD20:true,semTotal:true,total:0,partes:[],tag:"PE INSUFICIENTE",linhas:["Você tem "+f.pe[0]+" PE e o Domínio dos Fundamentos custa "+extraPE+" PE. Nada foi gasto."]});return}
     gastar(c,extraPE);
    }
+   marcarAcao(sp.acao,dfAtivos.includes("rapido"));
    if(dfAtivos.length)setFm({...fm,df:{cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false}});
    const cdEf=cd+cdBon;
    const ex=["Custo: "+c+" "+(pk==="est"?"Estamina":"PE")+(extraPE?" + "+extraPE+" PE (Fundamentos)":""),...dfNotas];
@@ -127,7 +135,8 @@ const Feiticos=()=>{
    return <details key={b.id} className="group bg-fm-sf border border-fm-lin rounded-xl">
    <summary className="cursor-pointer flex items-center justify-between gap-2 p-3 min-h-[44px] list-none">
     <span className="flex items-center gap-2 min-w-0 flex-wrap"><span className="text-fm-acc2 group-open:rotate-180 transition-transform">▾</span><b className="text-white">{b.n}</b><ExecChip v={pas?"Passiva":b.acao}/></span>
-    <span className="flex items-center gap-2 shrink-0">{!pas&&<span className="text-sm font-bold text-fm-acc2 whitespace-nowrap tabular-nums">{b.custo} {rt}</span>}
+    <span className="flex items-center gap-2 shrink-0">{!pas&&<span title={dicaSigla(rt)} className="text-sm font-bold text-fm-acc2 whitespace-nowrap tabular-nums">{b.custo} {rt}</span>}
+     {mine&&<button className={"min-h-[44px] min-w-[44px] text-xl "+(b.fav?"text-fm-acc2":"text-gray-500")} aria-pressed={!!b.fav} aria-label={"Favoritar "+b.n} title={b.fav?"Desafixar do topo":"Fixar no topo"} onClick={ev=>{ev.preventDefault();us(b.id,{fav:!b.fav})}}>{b.fav?"★":"☆"}</button>}
      {mine?(pas?<span className="text-xs text-gray-500">sempre ativa</span>:<button className={PRI+" min-h-[44px] px-4"} onClick={ev=>{ev.preventDefault();conj(b)}}>Usar</button>)
       :<button title="Adicionar aos meus Feitiços" aria-label="Adicionar aos meus Feitiços" className="w-11 h-11 rounded-xl bg-fm-acc hover:bg-fm-acc2 text-white text-xl leading-none transition-colors" onClick={ev=>{ev.preventDefault();addSp(b);UI.toast('"'+b.n+'" adicionado a Meus Feitiços.')}}>+</button>}</span></summary>
    <div className="px-3 pb-4 space-y-3 text-sm text-gray-300">
@@ -159,7 +168,7 @@ const Feiticos=()=>{
    </div></details>};
   const tpOk=b=>!tp||(tp==="pas"?b.tipo==="passiva":tp==="dom"?b.tipo==="dom":tp==="inv"?b.tipo==="inv":b.tipo!=="passiva"&&b.tipo!=="dom"&&b.tipo!=="inv");
   const lista=BIB.filter(b=>(!ft||b.tec===ft)&&tpOk(b)&&(nl<0||b.nv===nl)&&(!q||b.n.toLowerCase().includes(q)||b.d.toLowerCase().includes(q))).sort((a,b)=>a.nv-b.nv);
-  const meus=f.spells.filter(b=>(!fm.ft||b.tec===fm.ft)&&tpOk(b)&&(nl<0||b.nv===nl)&&(!q||b.n.toLowerCase().includes(q))).sort((a,b)=>a.nv-b.nv);
+  const meus=f.spells.filter(b=>(!fm.ft||b.tec===fm.ft)&&tpOk(b)&&(nl<0||b.nv===nl)&&(!q||b.n.toLowerCase().includes(q))).sort((a,b)=>(!!b.fav-!!a.fav)||a.nv-b.nv);
   const Chip=(on,t,fn)=><button key={t} onClick={fn} className={"px-3 min-h-[36px] rounded-full text-xs transition-colors "+(on?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-300 hover:bg-fm-lin")}>{t}</button>;
   const nvv=nf?num(nf.nv):0;
   const dfQtAtivos=Object.values(df).filter(Boolean).length;
@@ -167,8 +176,9 @@ const Feiticos=()=>{
    <div className="grid grid-cols-2 gap-1 p-1 bg-fm-sf border border-fm-lin rounded-full">{[["bib","Biblioteca"],["meus","Meus Feitiços ("+f.spells.length+")"]].map(([k,n])=><button key={k} onClick={()=>setFm({...fm,fs:k})} className={"min-h-[44px] rounded-full text-sm font-semibold transition-colors "+(sb===k?"bg-fm-acc text-white":"text-gray-300 hover:bg-fm-sf2")}>{n}</button>)}</div>
    <div className="flex flex-wrap items-end justify-between gap-3">
     <label className={LB+" text-sm text-gray-300"}>Atributo-chave <select className="min-h-[44px]" value={f.chave} onChange={e=>set("chave",e.target.value)}>{ATTRS.map(([k])=><option key={k}>{k}</option>)}</select><span className="text-xs text-gray-500 tabular-nums">Cota base: {f.spells.length}/{cota} · níveis liberados 0–{maxN}{ehET?" · Conj. Aprimorada ativa":""}</span></label>
-    <div className="flex items-center gap-2"><span className="text-xs text-gray-400 font-bold">CD DE FEITIÇOS</span><span className="rounded-lg bg-fm-sf2 px-3 py-2 font-bold tabular-nums">{cd}</span><button className={BTN+" min-h-[44px]"} onClick={()=>setNf(nf?null:{classe:"Técnica Inata",n:"",nv:1,tipo:"tr",tr:"Fortitude",d:"",acao:"Ação Comum",dur:"Instantânea",...defFe(1,"tr")})}>{nf?"Cancelar":"Novo Feitiço"}</button></div>
+    <div className="flex items-center gap-2"><span className="text-xs text-gray-400 font-bold" title={dicaSigla("CD")}>CD DE FEITIÇOS</span><span className="rounded-lg bg-fm-sf2 px-3 py-2 font-bold tabular-nums">{cd}</span><button className={BTN+" min-h-[44px]"} onClick={()=>setNf(nf?null:{classe:"Técnica Inata",n:"",nv:1,tipo:"tr",tr:"Fortitude",d:"",acao:"Ação Comum",dur:"Instantânea",...defFe(1,"tr")})}>{nf?"Cancelar":"Novo Feitiço"}</button></div>
    </div>
+   {ctx.controles}
    {(ehET||fundApr.length>0)&&<details className={CARD+" p-3 text-xs"} open={dfQtAtivos>0?true:undefined}>
     <summary className="cursor-pointer min-h-[36px] flex items-center justify-between gap-2 font-semibold text-sm">
      <span>Domínio dos Fundamentos <span className="text-xs font-normal text-gray-400 tabular-nums">({fundApr.length}/{ehET?dfLim:fundApr.length} aprendidos)</span></span>

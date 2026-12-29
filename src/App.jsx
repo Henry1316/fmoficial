@@ -1,4 +1,6 @@
-import React,{useState,useEffect} from 'react';
+import React,{useState,useEffect,useRef} from 'react';
+import {dicaSigla} from './data/dicas.js';
+import {lerPP} from './utils/especializacoes.js';
 import {load,salvar,KEY} from './utils/storage.js';
 import {useAuth} from './hooks/useAuth.js';
 import {useNuvem,ROTULO_STATUS} from './hooks/useNuvem.js';
@@ -66,7 +68,23 @@ export default function App(){
   ["--acc","--acc2","--accl"].forEach((k,i)=>c?r.style.setProperty(k,c[i]):r.style.removeProperty(k));
   if(c)r.dataset.tema=esp;else delete r.dataset.tema},[tela,f.esp,wz.esp,f.pronto]);
  useEffect(()=>{salvar(KEY,f)},[f]);
- const set=(k,v)=>setF(p=>({...p,[k]:v}));
+ // Desfazer PV/PE/EST/PP: só mudanças feitas por quem usa a ficha passam por setFD (nuvem e Mestre usam setF).
+ const pend=useRef(null),ultimo=useRef(null);
+ const quem=p=>[p.nome,p.origem,p.esp].join("|");
+ const atualDe=(p,k)=>k==="pp"?(Array.isArray(p.pp)?p.pp[0]:p.pp):p[k]?.[0];
+ const setFD=fn=>setF(p=>{const n=typeof fn==="function"?fn(p):fn;
+  const ks=["pv","pe","est","pp"].filter(k=>atualDe(p,k)!==atualDe(n,k));
+  if(ks.length){const x=pend.current;pend.current={antes:x?x.antes:p,ks:[...new Set([...(x?x.ks:[]),...ks])]}}
+  return n});
+ useEffect(()=>{const x=pend.current;if(!x)return;pend.current=null;
+  const u=ultimo.current,junta=u&&Date.now()-u.t<5000&&u.quem===quem(f),orig=junta?{...u.orig}:{};
+  x.ks.forEach(k=>{if(!(k in orig))orig[k]=x.antes[k]});
+  const dono=quem(f);ultimo.current={t:Date.now(),quem:dono,orig};
+  UI.toast(Object.keys(orig).map(k=>k.toUpperCase()).join(", ")+" alterado","ok",{chave:"desfazer",ms:5000,rotulo:"Desfazer",acao:()=>{ultimo.current=null;
+   setF(p=>{if(quem(p)!==dono)return p;const n={...p};
+    Object.entries(orig).forEach(([k,v])=>{if(k!=="pp")n[k]=[v[0],p[k][1]];else if(v===undefined)delete n.pp;else n.pp=v});
+    return n})}})},[f]);
+ const set=(k,v)=>setFD(p=>({...p,[k]:v}));
  const nivel=Math.max(1,Math.min(20,num(f.nivel)||1)),meio=Math.floor(nivel/2),B=bt(nivel),preparoMax=f.esp==="Especialista em Combate"?Math.max(0,nivel+mod(f.attrs.SAB)):0;
  const bn=calcularBonus(f,nivel,B),aptEf=k=>num((f.aptN||{})[k])+(bn.aptN[k]||0);
  const temEnergiaReversa=(f.habs||[]).some(h=>(h.k||"hab")==="apt"&&(h.n||"").toUpperCase().includes("ENERGIA REVERSA"));
@@ -89,7 +107,7 @@ export default function App(){
   }catch(e){}
  }
 
- function rolar(nome,partes,aviso){partes=[...partes,...(almaPen?[["Alma "+estadoAlma,-almaPen]]:[]),...((f.exaust||0)?[["Exaustão "+f.exaust,-f.exaust]]:[])];if(estadoAlma==="Crítico")aviso=(aviso?aviso+" ":"")+"Alma Crítica: role com desvantagem.";
+ function rolar(nome,partes,aviso){partes=[...partes,...(almaPen?[["Alma "+estadoAlma,-almaPen]]:[]),...((f.exaust||0)?[["Exaustão "+f.exaust,-f.exaust]]:[]),...(num(fm.sit)?[["Situacional",num(fm.sit)]]:[])];if(estadoAlma==="Crítico")aviso=(aviso?aviso+" ":"")+"Alma Crítica: role com desvantagem.";
   const d=()=>1+Math.floor(Math.random()*20);
   const a=d(),b=modo==="normal"?null:d();
   const dado=b===null?a:modo==="vantagem"?Math.max(a,b):Math.min(a,b);
@@ -100,7 +118,7 @@ export default function App(){
  const d20r=()=>1+Math.floor(Math.random()*20);
  const rd=(expr,crit)=>{let tot=0,pt=[];String(expr||"").replace(/\s/g,"").replace(/([+-]?)(\d+)d(\d+)|([+-]?)(\d+)(?!d)/g,(m,s1,n,fc,s2,k)=>{if(n){const sgn=s1==="-"?-1:1,cnt=num(n)*(crit?2:1),rs=[];for(let i=0;i<cnt;i++)rs.push(1+Math.floor(Math.random()*num(fc)));tot+=sgn*rs.reduce((a,b)=>a+b,0);pt.push((s1==="-"?"−":"")+cnt+"d"+fc+" ["+rs.join(",")+"]")}else if(k){const v=(s2==="-"?-1:1)*num(k);tot+=v;pt.push(sg(v))}return m});return{tot,txt:pt.join(" ")}};
  const mostrar=(r)=>{setRes(r);setHist(h=>[r,...h].slice(0,15));publicar(r)};
- function atacar(nome,partes,dano,margem,extra){partes=[...partes,...(almaPen?[["Alma "+estadoAlma,-almaPen]]:[]),...((f.exaust||0)?[["Exaustão "+f.exaust,-f.exaust]]:[])];
+ function atacar(nome,partes,dano,margem,extra){partes=[...partes,...(almaPen?[["Alma "+estadoAlma,-almaPen]]:[]),...((f.exaust||0)?[["Exaustão "+f.exaust,-f.exaust]]:[]),...(num(fm.sit)?[["Situacional",num(fm.sit)]]:[])];
   const a=d20r(),b=modo==="normal"?null:d20r();
   const dado=b===null?a:modo==="vantagem"?Math.max(a,b):Math.min(a,b);
   const crit=dado>=(margem||20),total=dado+partes.reduce((t,x)=>t+x[1],0);
@@ -131,21 +149,26 @@ export default function App(){
  const upd=(id,patch)=>set("itens",f.itens.map(i=>i.id===id?{...i,...patch}:i));
 
 
- const Combate=(...args)=>renderCombate({bn,f,nivel,M,meio,B,atacar,rd,mostrar,fm,set,CARD,DiceBtn,setFm,hist,PRI,setF,BTN,rolar,setNa,na,setTab,bonusGrau,partesBase},...args);
+ const controles=<div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
+  <div className="inline-flex p-0.5 rounded-full bg-fm-sf2 border border-fm-lin">{["desvantagem","normal","vantagem"].map(m=><button key={m} aria-pressed={modo===m} onClick={()=>setModo(m)} className={"min-h-[40px] px-3 rounded-full capitalize "+(modo===m?"bg-fm-acc text-white":"text-gray-300")}>{m}</button>)}</div>
+  <label className="flex items-center gap-2" title="Somado em todas as rolagens de d20">+X<input type="number" className="w-20 min-h-[40px] text-base text-center tabular-nums" placeholder="0" value={fm.sit??""} onChange={e=>setFm({...fm,sit:e.target.value})}/></label>
+  {num(fm.sit)!==0&&<button className="min-h-[40px] px-2 text-fm-acc2 font-semibold" onClick={()=>setFm({...fm,sit:""})}>Zerar</button>}
+ </div>;
+ const Combate=(...args)=>renderCombate({controles,bn,f,nivel,M,meio,B,atacar,rd,mostrar,fm,set,CARD,DiceBtn,setFm,hist,PRI,setF:setFD,BTN,rolar,setNa,na,setTab,bonusGrau,partesBase},...args);
 
 
- const Shiki=(...args)=>renderShikigami({f,set,CARD,PRI,setF,BTN,setTab,fm,setFm,DiceBtn,atacar,rd,mostrar,rolar},...args);
+ const Shiki=(...args)=>renderShikigami({f,set,CARD,PRI,setF:setFD,BTN,setTab,fm,setFm,DiceBtn,atacar,rd,mostrar,rolar},...args);
  const CombateRaiz=()=>{const cs=fm.cs||"ataques",n=(f.shiki||[]).length;
   return <div className="space-y-4"><div className="grid grid-cols-2 gap-1 p-1 bg-fm-sf border border-fm-lin rounded-full">{[["ataques","Ataques"],["shiki","Shikigamis"+(n?" ("+n+")":"")]].map(([k,t])=><button key={k} onClick={()=>setFm({...fm,cs:k})} className={"min-h-[44px] rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(cs===k?"bg-fm-acc text-white":"text-gray-300 hover:bg-fm-sf2")}>{t}</button>)}</div>{cs==="shiki"?Shiki():Combate()}</div>};
  const defFe=(nv,tipo)=>{const T=FEIT[nv];return{custo:tipo==="marcial"?0:T[1],alcance:T[5]+" m",area:tipo==="area"&&T[6]?T[6]+" m":"",dano:tipo==="tr"?T[2]:tipo==="atq"?T[3]:tipo==="area"?(T[4]||T[2]):tipo==="cura"&&CURA[nv]?CURA[nv][0]:"",rec:tipo==="marcial"?"Estamina":"PE"}};
  const addSp=(b)=>set("spells",[...f.spells,{...b,classe:classeDe(b),id:novoId(),fonte:b.fonte||"livro"}]);
- const Feiticos=(...args)=>renderFeiticos({nivel,f,meio,M,fm,set,setF,mostrar,setTab,setFm,rd,atacar,B,PRI,addSp,nf,BTN,setNf,defFe,CARD,campo,uv,setU},...args);
+ const Feiticos=(...args)=>renderFeiticos({controles,nivel,f,meio,M,fm,set,setF:setFD,mostrar,setTab,setFm,rd,atacar,B,PRI,addSp,nf,BTN,setNf,defFe,CARD,campo,uv,setU},...args);
 
  const Inventario=(...args)=>renderInventario({fm,nivel,set,f,M,meio,B,atacar,ocup,limite,CARD,imposs,sobre,bonUni,setFm,PRI,upd,DiceBtn},...args);
 
- const Habilidades=(...args)=>renderHabilidades({busca,fe,f,fm,set,setSub,sub,nivel,podeAprenderEnergiaReversa,setFe,setBusca,setFm,BTN,setF},...args);
+ const Habilidades=(...args)=>renderHabilidades({busca,fe,f,fm,set,setSub,sub,nivel,podeAprenderEnergiaReversa,setFe,setBusca,setFm,BTN,setF:setFD},...args);
 
- const Vitalidade=(...args)=>renderVitalidade({bn,f,uv,d20r,mostrar,set,setF,CARD,PRI,BTN,campo,almaPen,estadoAlma,almaAt,almaMax,rolar,partesBase,B,setU,nivel,ui},...args);
+ const Vitalidade=(...args)=>renderVitalidade({bn,f,uv,d20r,mostrar,set,setF:setFD,CARD,PRI,BTN,campo,almaPen,estadoAlma,almaAt,almaMax,rolar,partesBase,B,setU,nivel,ui},...args);
 const Notas=(...args)=>renderNotas({f,set,CARD,BTN,setBk,PRI,setF,bk},...args);
 
 
@@ -205,6 +228,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
    <div className="flex flex-wrap items-center gap-2 text-sm">
     <span className="text-gray-400">Rolagem:</span>
     <div className="inline-flex p-0.5 rounded-full bg-fm-sf2 border border-fm-lin">{["desvantagem","normal","vantagem"].map(m=><button key={m} onClick={()=>setModo(m)} className={"min-h-[32px] px-3 rounded-full capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(modo===m?"bg-fm-acc text-white":"text-gray-300 hover:text-white")}>{m}</button>)}</div>
+    {num(fm.sit)!==0&&<button className="px-2 py-1 rounded-full bg-fm-acc text-white text-xs" title="Toque para zerar o bônus situacional" onClick={()=>setFm({...fm,sit:""})}>{sg(num(fm.sit))} ✕</button>}
     <button onClick={()=>setConta(true)} className="px-3 py-1.5 rounded-full bg-fm-sf2 border border-fm-lin hover:bg-fm-lin text-emerald-300 inline-flex items-center gap-1.5 transition-colors">{user&&user.photoURL&&<img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-4 h-4 rounded-full"/>}{user?(user.displayName||user.email||"Conta").split(/[ @]/)[0]:"Entrar"}</button>
     {user&&<span role="status" aria-live="polite" className={"text-[11px] "+(nuvem.status==="erro"?"text-red-300":nuvem.status==="offline"?"text-amber-300":"text-gray-400")}>{ROTULO_STATUS[nuvem.status]}</span>}
      <button onClick={()=>setMestre(true)} className="px-3 py-1.5 rounded-full bg-fm-sf2 border border-fm-lin hover:bg-fm-lin text-fm-acc2 transition-colors">Modo Mestre</button>
@@ -219,7 +243,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
    </nav>
   {grupoAtual.tabs.length>1&&<div className="flex gap-1 p-1 bg-fm-sf border border-fm-lin rounded-full">{grupoAtual.tabs.map(([k,n])=><button key={k} onClick={()=>irTab(k)} className={"flex-1 min-h-[44px] px-2 rounded-full text-xs sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(tab===k?"bg-fm-acc text-white font-semibold":"text-gray-300 hover:bg-fm-sf2")}>{n}</button>)}</div>}
   </div>
-  {tab==="combate"&&CombateRaiz()}{tab==="vida"&&Vitalidade("vida")}{tab==="prog"&&Vitalidade("prog")}{tab==="feiticos"&&Feiticos()}{tab==="inv"&&Inventario()}{tab==="hab"&&Habilidades()}{tab==="notas"&&Notas()}{tab==="nuc"&&ehMutante(f)&&<Nucleos f={f} setF={setF} nivel={nivel}/>}
+  {tab==="combate"&&CombateRaiz()}{tab==="vida"&&Vitalidade("vida")}{tab==="prog"&&Vitalidade("prog")}{tab==="feiticos"&&Feiticos()}{tab==="inv"&&Inventario()}{tab==="hab"&&Habilidades()}{tab==="notas"&&Notas()}{tab==="nuc"&&ehMutante(f)&&<Nucleos f={f} setF={setFD} nivel={nivel}/>}
   {tab==="ficha"&&<>
   <section className="flex items-center gap-3 bg-fm-sf border border-fm-lin rounded-xl p-3">{Avatar(64)}<div className="text-sm space-y-1 min-w-0"><div className="flex flex-wrap gap-2"><label className="cursor-pointer px-3 py-1 rounded-lg bg-fm-sf2 hover:bg-fm-lin text-sm transition-colors">Enviar retrato<input type="file" accept="image/*" className="hidden" onChange={e=>lerImagem(e.target.files[0],d=>set("retrato",d))}/></label>{f.retrato&&<button className="px-3 py-1 rounded-lg bg-fm-sf2 hover:bg-fm-lin text-red-300 text-sm transition-colors" onClick={()=>set("retrato","")}>Remover</button>}</div><p className="text-xs text-gray-500">Envie uma imagem sua ou escolha um personagem abaixo. O retrato fica salvo só neste navegador. Sem retrato, aparece o emblema da especialização.</p><GaleriaRetrato atual={f.retrato} onPick={v=>set("retrato",v)}/></div></section>
   <section className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-fm-sf border border-fm-lin rounded-xl p-3">
@@ -251,14 +275,13 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   </section>}
 
  <section className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-2">
-   <Bar label="PV — Pontos de Vida" color="#ef4444" val={[Math.min(f.pv[0],bn.pvMax),bn.pvMax]} onChange={v=>set("pv",[v[0],Math.max(0,v[1]-bn.bonus.pv)])}/>
-   {f.esp==="Restringido"?<Bar label="Estamina" color="#f59e0b" val={[Math.min(f.est[0],bn.estMax),bn.estMax]} onChange={v=>set("est",[v[0],Math.max(0,v[1]-bn.bonus.est)])}/>:<Bar label="PE — Energia Amaldiçoada" color="#8b5cf6" val={[Math.min(f.pe[0],bn.peMax),bn.peMax]} onChange={v=>set("pe",[v[0],Math.max(0,v[1]-bn.bonus.pe)])}/>}
-   {f.esp==="Especialista em Combate"&&<Bar label="PP — Pontos de Preparo" color="#f97316" val={[f.pp?.[0]||0,preparoMax]} onChange={v=>set("pp",[Math.max(0,Math.min(preparoMax,v[0])),preparoMax])}/>}
-   {(temEnergiaReversa||aptEf("Energia Reversa")>0||(f.per||[0,0])[1]>0)&&<Bar label="PER — Energia Reversa" color="#34d399" val={f.per||[0,0]} onChange={v=>set("per",[Math.max(0,Math.min(Math.max(0,v[1]),v[0])),Math.max(0,v[1])])}/>}
+   <div className="grid" title={dicaSigla("PV")}><Bar label="PV — Pontos de Vida" color="#ef4444" val={[Math.min(f.pv[0],bn.pvMax),bn.pvMax]} onChange={v=>set("pv",[v[0],Math.max(0,v[1]-bn.bonus.pv)])}/></div>
+   <div className="grid" title={dicaSigla(f.esp==="Restringido"?"EST":"PE")}>{f.esp==="Restringido"?<Bar label="Estamina" color="#f59e0b" val={[Math.min(f.est[0],bn.estMax),bn.estMax]} onChange={v=>set("est",[v[0],Math.max(0,v[1]-bn.bonus.est)])}/>:<Bar label="PE — Energia Amaldiçoada" color="#8b5cf6" val={[Math.min(f.pe[0],bn.peMax),bn.peMax]} onChange={v=>set("pe",[v[0],Math.max(0,v[1]-bn.bonus.pe)])}/>}</div>
+   {f.esp==="Especialista em Combate"&&<div className="grid" title={dicaSigla("PP")}><Bar label="PP — Pontos de Preparo" color="#f97316" val={[lerPP(f.pp,preparoMax),preparoMax]} onChange={v=>set("pp",[Math.max(0,Math.min(preparoMax,v[0])),preparoMax])}/></div>}
   </section>
 
   <section className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-   {[["Bônus Treino",sg(B),undefined],["Defesa",defesa,tip("Defesa")],["Atenção",atencao,tip("Atenção","Perícia: Percepção")],["Deslocamento",bn.desloc+" m",tip("Deslocamento")],["Integridade Alma",almaAt+"/"+almaMax,undefined],["Iniciativa",sg(bn.iniciativa),tip("Iniciativa")]].map(([l,v,t])=>
+   {[["Bônus Treino",sg(B),dicaSigla("BT")],["Defesa",defesa,[dicaSigla("DEF"),tip("Defesa")].filter(Boolean).join("\n")],["Atenção",atencao,tip("Atenção","Perícia: Percepção")],["Deslocamento",bn.desloc+" m",tip("Deslocamento")],["Integridade Alma",almaAt+"/"+almaMax,undefined],["Iniciativa",sg(bn.iniciativa),tip("Iniciativa")]].map(([l,v,t])=>
     <div key={l} title={t} className="bg-fm-sf border border-fm-lin rounded-xl p-2"><div className="text-[11px] text-gray-400">{l}</div><div className="text-xl font-bold tabular-nums">{v}</div></div>)}
   </section>
   <div className="flex flex-wrap gap-3 text-xs text-gray-400 items-center">
@@ -312,7 +335,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
 
   <div className="grid md:grid-cols-2 gap-4">
    <section>
-    <h2 className="font-bold mb-2">Testes de Resistência</h2>
+    <h2 className="font-bold mb-2" title={dicaSigla("TR")}>Testes de Resistência</h2>
     <div className="space-y-1">
      {TRS.map(([n,a])=>{const g=f.graus["TR:"+n]||0,o=num(f.outros["TR:"+n]);
       return <div key={n} className="flex items-center gap-2 bg-fm-sf border border-fm-lin rounded-lg p-2">

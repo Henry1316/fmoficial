@@ -15,8 +15,12 @@ import {Catalogo} from '../components/Catalogo.jsx';
 import {BTN as BOTAO,BTN_PRIMARIO,CORPO,TITULO} from '../components/estilo.js';
 import {capaDe,salvarCapaCampanha,ouvirRolagens} from '../services/fichasService.js';
 import EscudoMestre from '../components/EscudoMestre.jsx';
+import {resumoCond} from '../data/dicas.js';
 
 const CAPA_LARGURA=800,CAPA_LIMITE=400*1024;
+// "Sangrando" é o nome salvo nas mesas; em dicas.js a condição se chama "Sangramento".
+const resumo=c=>resumoCond(c==="Sangrando"?"Sangramento":c);
+const nomeBase=n=>(n||"").replace(/( \(cópia\)| #\d+| \d+)+$/,"")||n||"";
 
 // Reduz a imagem para até 800px de largura e converte em JPEG (data URL).
 const comprimirCapa=file=>new Promise((ok,falha)=>{
@@ -115,7 +119,7 @@ const setJ=(id,fn)=>up({jog:st.jog.map(j=>j.id===id?{...j,...fn(j)}:j)});
  const sel=st.mesa.filter(m=>ui["x"+m.id]).map(m=>m.id);
  const clone=l=>({acoes:(l.acoes||[]).map(a=>({...a})),habs:(l.habs||[]).map(h=>({...h}))});
  const salvarMod=m=>{up({lib:[...st.lib,{id:muid(),nome:m.nome,s:m.s,...clone(m),dm:!!m.dm,vta:m.vta||0,nota:m.nota||""}]});say("Modelo salvo na biblioteca: "+m.nome+".")};
- const dup=m=>{const base=m.nome.replace(/( \(cópia\)| #\d+)+$/,""),n=Math.max(1,...st.mesa.map(x=>x.nome.startsWith(base+" #")?+x.nome.slice(base.length+2)||1:1))+1;up({mesa:[...st.mesa,{...m,id:muid(),nome:base+" #"+n,cond:[],...clone(m),pv:m.s.pvMax,tmp:0,rp:m.s.rp,rt:m.s.rt,pe:m.s.pe,ini:null,neg:0,dmOn:false,final:false,fase:undefined}]});say("Duplicado: "+base+" #"+n+".")};
+ const dup=m=>{const base=m.nome.replace(/( \(cópia\)| #\d+)+$/,""),n=Math.max(1,...st.mesa.map(x=>x.nome.startsWith(base+" #")?+x.nome.slice(base.length+2)||1:1))+1;up({mesa:[...st.mesa,{...m,id:muid(),nome:base+" #"+n,cond:[],cont:0,...clone(m),pv:m.s.pvMax,tmp:0,rp:m.s.rp,rt:m.s.rt,pe:m.s.pe,ini:null,neg:0,dmOn:false,final:false,fase:undefined}]});say("Duplicado: "+base+" #"+n+".")};
  const daLib=(l,q)=>{const r=[];for(let i=0;i<q;i++)r.push({id:muid(),nome:l.nome+(q>1?" "+(i+1):""),s:l.s,...clone(l),pv:l.s.pvMax,tmp:0,rp:l.s.rp,rt:l.s.rt,pe:l.s.pe,est:l.s.est||0,dm:!!l.dm,vta:l.vta||0,nota:l.nota||"",ini:null});up({mesa:[...st.mesa,...r]});say("Da biblioteca para a mesa: "+l.nome+(q>1?" ×"+q:"")+".")};
  const dificPat=p=>{const G=st.jog.length,i=MPAT.indexOf(p),r=PREC[p];if(!G)return p+": dificuldade "+PDIF[i]+" para "+r+" jogador"+(r>1?"es":"")+". Os jogadores precisam entrar na sala para comparar com o seu grupo.";const aj=G<r?1:G>r?-1:0,ef=PDIF[Math.max(0,Math.min(4,i+aj))];return p+" (recomendado: "+r+" jogador"+(r>1?"es":"")+"). Seu grupo tem "+G+": dificuldade "+ef+(aj>0?" (+1 passo: menos jogadores que o recomendado)":aj<0?" (−1 passo: mais jogadores que o recomendado)":"")+"."};
   const calcDano=(m,v,rd)=>{const d=Math.max(0,v-(rd?m.s.rd:0)),a=Math.min(m.tmp,d),r=d-a,pv=Math.max(0,m.pv-r),p={tmp:m.tmp-a,pv,neg:(m.neg||0)+Math.max(0,r-m.pv)};if(pv===0&&m.pv>0&&m.dm&&!m.dmOn)p.dmOn=true;return p};
@@ -178,8 +182,15 @@ const vivo=o=>{const m=st.mesa.find(x=>x.id===o.k);return !m||m.pv>0||m.dmOn};
    </div>
    {m.dmOn&&<button className={PRI+" w-full min-h-[44px]"} onClick={()=>testeDM(m)}>Desafiando a Morte: rolar Fortitude</button>}
    {(m.acoes||[]).length>0&&<div className="grid gap-1.5 sm:grid-cols-2">{m.acoes.map((a,i)=>{const c=macao(s,a),ac=a.tipo==="acerto"||a.tipo==="fisica"||a.tipo==="arma";return <button key={i} title="Rolar" className={BTN+" min-h-[52px] py-1.5 text-left border-l-[3px] !border-l-[#b91c1c]"} onClick={()=>usar(m,a)}><span className="block truncate">{a.n}</span><span className="block text-xs font-normal text-[#9b968e] tabular-nums">{ac?"Acerto "+sg(c.ac):"CD "+c.cd+" "+(a.tr||"")} · <b className="text-[#f2efe9]">{dadoAcao(s,a,c)}</b> {a.dano||""}</span></button>})}</div>}
-   <div role="group" aria-label="Condições" className="grid grid-cols-2 sm:grid-cols-4 gap-1">{CONDS.map(c=>{const on=(m.cond||[]).includes(c);return <button key={c} aria-pressed={on} onClick={()=>setM(m.id,()=>({cond:on?m.cond.filter(x=>x!==c):[...(m.cond||[]),c]}))} className={"min-h-[32px] rounded-[2px] border text-xs "+(on?"border-[#b91c1c] bg-[#b91c1c] text-[#f2efe9]":"border-[#27272a] text-[#9b968e]")}>{c}</button>})}</div>
-  </div>};
+   <div role="group" aria-label="Condições" className="grid grid-cols-2 sm:grid-cols-4 gap-1">{CONDS.map(c=>{const on=(m.cond||[]).includes(c);return <button key={c} title={resumo(c)} aria-pressed={on} onClick={()=>{U("cd"+m.id,c);setM(m.id,()=>({cond:on?m.cond.filter(x=>x!==c):[...(m.cond||[]),c]}))}} className={"min-h-[32px] rounded-[2px] border text-xs "+(on?"border-[#b91c1c] bg-[#b91c1c] text-[#f2efe9]":"border-[#27272a] text-[#9b968e]")}>{c}</button>})}</div>
+    {dicaC(m.id)}
+    <div className="flex items-center gap-1.5 text-xs" role="group" aria-label={"Contador de turnos ou recarga de "+m.nome}><span className="mr-auto text-[#9b968e]">Turnos / recarga</span>
+     <button aria-label="Diminuir contador" className={BTN+" min-h-[40px] min-w-[44px]"} disabled={!m.cont} onClick={()=>setM(m.id,()=>({cont:Math.max(0,(m.cont||0)-1)}))}>−1</button>
+     <b className="min-w-[2rem] text-center text-lg tabular-nums">{m.cont||0}</b>
+     <button aria-label="Aumentar contador" className={BTN+" min-h-[40px] min-w-[44px]"} onClick={()=>setM(m.id,()=>({cont:(m.cont||0)+1}))}>+1</button>
+     <button className={BTN+" min-h-[40px]"} disabled={!m.cont} onClick={()=>setM(m.id,()=>({cont:0}))}>Zerar</button></div>
+   </div>};
+  const dicaC=id=>{const c=ui["cd"+id];return c&&resumo(c)?<p role="status" className="text-xs text-[#9b968e]"><b className="text-[#f2efe9]">{c}:</b> {resumo(c)}</p>:null};
  const fila=[...st.mesa.map(m=>({k:m.id,n:m.nome,i:m.ini,m})),...st.jog.map(j=>({k:j.id,n:j.f.nome||"Jogador",i:j.ini,j}))].sort((a,b)=>(b.i??-1e9)-(a.i??-1e9));
  const vivosM=st.mesa.filter(m=>m.pv>0||m.dmOn),topP=vivosM.length?MPAT[Math.max(...vivosM.map(m=>MPAT.indexOf(m.s.pat)))]:null,dif=topP?dificPat(topP)+(vivosM.length>1?" Há "+(vivosM.length-1)+" outro(s) inimigo(s) além do mais forte: o encontro tende a ser mais difícil que o indicado.":""):"";
  const Sel=(k,op)=><select value={fl[k]} onChange={e=>setFl({...fl,[k]:k==="di"?+e.target.value:e.target.value})}>{op.map((o,i)=><option key={o} value={k==="di"?i:o}>{o}</option>)}</select>;
@@ -265,11 +276,12 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
      <span className={"tabular-nums pb-3 "+(am.pen?"text-[#b91c1c]":"text-[#f2efe9]")}>Alma: <b>{am.est}</b> ({am.at}/{am.mx}){am.pen>0&&" · −"+am.pen+" nos testes"}</span>
      <span className="flex items-center gap-1 pb-1">Exaustão<button aria-label="Diminuir exaustão" className={STEP} onClick={()=>ST("exaust",-1)}>−</button><b className={"tabular-nums "+(f.exaust?"text-[#f2efe9]":"")}>{f.exaust||0}</b><button aria-label="Aumentar exaustão" className={STEP} onClick={()=>ST("exaust",1)}>+</button></span>
      <span className="flex items-center gap-1 pb-1">Morte <b className="text-[#f2efe9] tabular-nums">{mo.s||0}✓</b><b className="text-[#b91c1c] tabular-nums">{mo.f||0}✗</b><button className={STEP+" !w-auto px-2"} onClick={()=>setF2(j.id,{morte:{s:Math.min(3,(mo.s||0)+1),f:mo.f||0}})}>+✓</button><button className={STEP+" !w-auto px-2"} onClick={()=>setF2(j.id,{morte:{s:mo.s||0,f:Math.min(3,(mo.f||0)+1)}})}>+✗</button><button className={STEP+" !w-auto px-2"} onClick={()=>setF2(j.id,{morte:{s:0,f:0}})}>zerar</button></span>
-     {(f.cond||[]).map(c=><span key={c} className="px-2 py-0.5 rounded-[2px] bg-[#b91c1c]/40 text-[#f2efe9]">{c}</span>)}</div>
+     {(f.cond||[]).map(c=><button key={c} title={resumo(c)} onClick={()=>U("cd"+j.id,c)} className="px-2 min-h-[32px] rounded-[2px] bg-[#b91c1c]/40 text-[#f2efe9]">{c}</button>)}</div>
+     {(f.cond||[]).includes(ui["cd"+j.id])&&dicaC(j.id)}
     {pend.length>0&&<div className="space-y-2">{pend.map(([v,k])=><div key={k} className="flex flex-wrap items-start gap-2 text-xs bg-[#0b0b0c] border border-[#b91c1c] rounded-[2px] p-3"><span className="flex-1 min-w-[12rem] whitespace-pre-wrap break-words"><b className="text-[#f2efe9]">Voto aguardando você:</b> {v}</span><button className={PRI+" min-h-[44px]"} onClick={()=>votoSet(j.id,k,"Aprovado pelo mestre")}>Aprovar</button><button className={BTN+" min-h-[44px] text-[#b91c1c]"} onClick={()=>votoSet(j.id,k,"Recusado pelo mestre")}>Recusar</button></div>)}</div>}
     {ab&&<div className="space-y-3"><div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs">{ATTRS.map(([k])=><div key={k} className={TILE}><div className="text-[#9b968e]">{k}</div><b className="text-lg tabular-nums">{f.attrs[k]}</b><div className="text-[#f2efe9] tabular-nums">{sg(p.m(k))}</div></div>)}</div>
-     <div className="text-xs"><div className="text-[#9b968e] mb-1">Condições (clique para ligar/desligar)</div><div className="flex flex-wrap gap-1.5">{DB.CON.map(c=>{const on=(f.cond||[]).includes(c.n);return <button key={c.n} title={c.d} aria-pressed={on} onClick={()=>setF2(j.id,{cond:on?(f.cond||[]).filter(x=>x!==c.n):[...(f.cond||[]),c.n]})} className={"px-3 min-h-[36px] rounded-[2px] transition-colors "+(on?"bg-[#b91c1c] text-[#f2efe9]":"bg-[#0b0b0c] text-[#9b968e] hover:bg-[#27272a]")}>{c.n}</button>})}</div></div>
-     {(f.votos||[]).filter(v=>!/Aguardando mestre/.test(v)).map((v,k)=><div key={k} className={"text-xs whitespace-pre-wrap break-words "+TILE}>{v}</div>)}</div>}
+     <div className="text-xs"><div className="text-[#9b968e] mb-1">Condições (clique para ligar/desligar)</div><div className="flex flex-wrap gap-1.5">{DB.CON.map(c=>{const on=(f.cond||[]).includes(c.n);return <button key={c.n} title={resumo(c.n)||c.d} aria-pressed={on} onClick={()=>{U("cd"+j.id,c.n);setF2(j.id,{cond:on?(f.cond||[]).filter(x=>x!==c.n):[...(f.cond||[]),c.n]})}} className={"px-3 min-h-[36px] rounded-[2px] transition-colors "+(on?"bg-[#b91c1c] text-[#f2efe9]":"bg-[#0b0b0c] text-[#9b968e] hover:bg-[#27272a]")}>{c.n}</button>})}</div>{!(f.cond||[]).includes(ui["cd"+j.id])&&dicaC(j.id)}</div>
+      {(f.votos||[]).filter(v=>!/Aguardando mestre/.test(v)).map((v,k)=><div key={k} className={"text-xs whitespace-pre-wrap break-words "+TILE}>{v}</div>)}</div>}
    </div>})}
   </section>}
 
@@ -383,16 +395,17 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
     {fila.map(o=>{const fora=o.m&&derrotada(o.m),pv=o.m?o.m.pv+"/"+o.m.s.pvMax:o.j.f.pv[0]+"/"+o.j.f.pv[1],grava=e=>{if(e.target.value!==String(o.i??""))setIni(o.k,e.target.value)};
      return <div key={o.k} aria-current={st.turno===o.k?"true":undefined} className={"flex items-center gap-2 border-t border-l-4 border-t-[#27272a] px-2 py-1 text-sm "+(st.turno===o.k?"border-l-[#b91c1c] bg-[#0b0b0c] ":"border-l-transparent ")+(fora?"opacity-40":"")}>
       <input key={o.i??""} type="number" aria-label={"Iniciativa de "+o.n} placeholder="—" className={"w-12 shrink-0 min-h-[34px] "+NI} defaultValue={o.i??""} onBlur={grava} onKeyDown={e=>e.key==="Enter"&&grava(e)}/>
-      <b className={"min-w-0 flex-1 truncate "+(fora?"line-through":"")}>{o.n}</b><span className="truncate max-w-[10rem] text-xs text-[#9b968e]">{o.j?"Jogador":(o.m.cond||[]).join(", ")}</span><span className="shrink-0 w-20 text-right text-xs tabular-nums">PV {pv}</span></div>})}
+      <b className={"min-w-0 flex-1 truncate "+(fora?"line-through":"")}>{o.n}</b><span title={((o.j?o.j.f.cond:o.m.cond)||[]).map(c=>c+": "+resumo(c)).join("\n")||undefined} className="truncate max-w-[10rem] text-xs text-[#9b968e]">{o.j?"Jogador":(o.m.cond||[]).join(", ")}</span><span className="shrink-0 w-20 text-right text-xs tabular-nums">PV {pv}</span></div>})}
    </div>
    {dif&&<div className={CARD+" text-xs text-[#9b968e]"}><b className="text-[#f2efe9]">Dificuldade do encontro:</b> {dif}</div>}
-   {st.mesa.map(m=>{const s=m.s,q=mquota(s),uc=(m.acoes||[]).reduce((t,a)=>t+(a.rap?0:1)+(a.vs?1:0),0),ur=(m.acoes||[]).filter(a=>a.rap).length,hc=ks=>(m.habs||[]).filter(h=>ks.includes(h.k)).length;
+    {Object.values(st.mesa.reduce((g,m)=>{const b=nomeBase(m.nome);(g["$"+b]=g["$"+b]||[]).push(m);return g},{})).some(g=>g.length>1)&&<label className="flex items-center gap-2 min-h-[40px] text-sm"><input type="checkbox" checked={!!st.horda} onChange={e=>up({horda:e.target.checked})}/> Agrupar horda (mesmo nome)</label>}
+    {(()=>{const cartao=(m)=>{const s=m.s,q=mquota(s),uc=(m.acoes||[]).reduce((t,a)=>t+(a.rap?0:1)+(a.vs?1:0),0),ur=(m.acoes||[]).filter(a=>a.rap).length,hc=ks=>(m.habs||[]).filter(h=>ks.includes(h.k)).length;
     const fechado=st.comp&&!ui["e"+m.id];
     return <article key={m.id} className={CARD+" space-y-3 !border-l-4 "+(derrotada(m)?"opacity-50 ":"")+(st.turno===m.id?"!border-l-[#b91c1c]":"")}>
     <header className="flex items-start gap-3">
      {m.img?<img src={m.img} alt="" className="w-16 h-16 shrink-0 rounded-[2px] object-cover"/>:<div aria-hidden="true" className={"w-16 h-16 shrink-0 flex items-center justify-center rounded-[2px] border border-[#27272a] bg-[#0b0b0c] text-2xl "+TITULO}>{(m.nome||"?").charAt(0)}</div>}
      <div className="min-w-0 flex-1 space-y-1">
-      <div className="flex items-center gap-2"><input type="checkbox" aria-label={"Marcar "+m.nome} checked={!!ui["x"+m.id]} onChange={e=>U("x"+m.id,e.target.checked)}/><input aria-label="Nome" className={"min-w-0 flex-1 min-h-[36px] text-lg font-bold "+(derrotada(m)?"line-through":"")} value={m.nome} onChange={e=>setM(m.id,()=>({nome:e.target.value}))}/>
+      <div className="flex items-center gap-2"><input type="checkbox" aria-label={"Marcar "+m.nome} checked={!!ui["x"+m.id]} onChange={e=>U("x"+m.id,e.target.checked)}/><input aria-label="Nome" className={"min-w-0 flex-1 min-h-[36px] text-lg font-bold "+(derrotada(m)?"line-through":"")} {...(st.horda?{key:m.nome,defaultValue:m.nome,onBlur:e=>e.target.value!==m.nome&&setM(m.id,()=>({nome:e.target.value}))}:{value:m.nome,onChange:e=>setM(m.id,()=>({nome:e.target.value}))})}/>
        {st.comp&&<button className={BTN} onClick={()=>U("e"+m.id,fechado)}>{fechado?"Abrir":"Recolher"}</button>}</div>
       <div className="flex flex-wrap gap-x-4 text-sm text-[#9b968e] tabular-nums">{[["Def",s.def],["RD",s.rd],["CD",s.cd],["Aten",s.aten]].map(([l,x])=><span key={l}>{l} <b className="text-[#f2efe9]">{x}</b></span>)}</div>
       <div className="text-xs text-[#9b968e]">{mgrau(s.nd)} · {s.pat} ND {s.nd} · {MDIFS[s.di]}{derrotada(m)&&<b className="ml-2 border border-[#b91c1c] px-1.5 text-[#f2efe9]">Derrotada</b>}</div>
@@ -430,9 +443,31 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
      {(m.habs||[]).map((h,i)=><div key={i} className="flex items-start gap-2 text-xs bg-[#0b0b0c] rounded-[2px] p-3"><b className="text-[#f2efe9] shrink-0">{MKL[h.k]}</b><span className="flex-1"><b>{h.n}</b>{h.d&&" — "+h.d}</span><button aria-label="Remover habilidade" className="text-[#b91c1c] min-h-[36px] min-w-[36px]" onClick={()=>setM(m.id,()=>({habs:m.habs.filter((_,j)=>j!==i)}))}>✕</button></div>)}</>)}
     {bloco("Notas",<textarea aria-label="Anotações" className={TA+" h-16 text-xs"} placeholder="Táticas, condições, lembretes…" value={m.nota||""} onChange={e=>setM(m.id,()=>({nota:e.target.value}))}/>)}
     <div className="flex flex-wrap justify-end gap-2 border-t border-[#27272a] pt-3"><button className={BTN} onClick={()=>dup(m)}>Duplicar</button><button className={BTN} onClick={()=>salvarMod(m)}>Salvar modelo</button><button className={BTN+" text-[#b91c1c]"} onClick={()=>tirar([m.id])}>Remover</button></div>
-    </div></details>}
-   </article>})}
-   </div>
+     </div></details>}
+    </article>};
+    if(!st.horda)return st.mesa.map(cartao);
+    // Agrupa só na tela, pela ordem em que cada nome aparece; a mesa salva não muda.
+    const grupos=new Map();st.mesa.forEach(m=>{const b=nomeBase(m.nome);grupos.set(b,[...(grupos.get(b)||[]),m])});
+    return [...grupos].map(([b,g])=>{if(g.length<2)return cartao(g[0]);const v=ui["hv"+b]??"",MINI=BTN+" min-h-[40px] !px-2 tabular-nums";
+     return <article key={"horda:"+b} className={CARD+" !p-3 space-y-2"}>
+      <div className="flex flex-wrap items-center gap-2"><b className="mr-auto min-w-0 break-words">{b} ×{g.length}<span className="ml-2 text-xs font-normal text-[#9b968e]">{g.filter(m=>!derrotada(m)).length} de pé</span></b>
+       <input type="number" inputMode="numeric" min="0" aria-label={"Dano para "+b} placeholder="dano" className={"w-20 min-h-[40px] "+NI} value={v} onChange={e=>U("hv"+b,e.target.value)}/></div>
+      {g.map(m=>{const aberto=!!ui["h"+m.id],status=[derrotada(m)&&"Derrotada",m.dmOn&&"Desafiando a Morte",m.tmp>0&&"+"+m.tmp+" temp.",m.cont>0&&"contador "+m.cont].filter(Boolean);
+       return <div key={m.id} className={"border-t border-[#27272a] pt-2 space-y-2 border-l-4 pl-2 "+(st.turno===m.id?"border-l-[#b91c1c]":"border-l-transparent")}>
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+         <input type="checkbox" aria-label={"Marcar "+m.nome} checked={!!ui["x"+m.id]} onChange={e=>U("x"+m.id,e.target.checked)}/>
+         <span className={"min-w-[6rem] flex-1 truncate "+(derrotada(m)?"line-through opacity-50":"")}><b>{m.nome}</b>{(status.length>0||(m.cond||[]).length>0)&&<span className="ml-2 text-xs text-[#9b968e]" title={(m.cond||[]).map(c=>c+": "+resumo(c)).join("\n")||undefined}>{[...status,...(m.cond||[])].join(" · ")}</span>}</span>
+         <b className="tabular-nums">{m.pv}/{m.s.pvMax}</b>
+         <button className={MINI} disabled={!v} onClick={()=>dano(m,num(v),st.rdOn!==false)}>Dano</button>
+         <button className={MINI} onClick={()=>dano(m,5,false)}>−5</button>
+         <button className={MINI} onClick={()=>dano(m,10,false)}>−10</button>
+         <button className={MINI} aria-expanded={aberto} onClick={()=>U("h"+m.id,!aberto)}>{aberto?"Fechar":"Abrir"}</button>
+         <button aria-label={"Remover "+m.nome} className={MINI+" min-w-[40px] text-[#b91c1c]"} onClick={async()=>await UI.confirm("Remover "+m.nome+"?")&&tirar([m.id])}>✕</button>
+        </div>
+        {aberto&&cartao(m)}
+       </div>})}
+     </article>})})()}
+    </div>
    <aside className="min-w-0 space-y-3 lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-84px)] lg:overflow-y-auto">
     <div className={CARD+" !p-3"}><div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold">Suas rolagens (privado)</h2>{rolagens.length>0&&<button className={BTN} onClick={()=>setRolagens([])}>Limpar</button>}</div>{lista(rolagens,"Só você vê. Use um golpe ou teste para rolar.")}</div>
     {campFeed&&blocoJogadores()}

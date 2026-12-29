@@ -1,6 +1,7 @@
 import React from 'react';
 import {VIDA,ATTRS,TRS} from '../data/regras.js';
 import {num,sg} from '../utils/calc.js';
+import {dicaSigla} from '../data/dicas.js';
 import {novoId} from '../utils/id.js';
 import {DB} from '../data/index.js';
 import {calcularBonus,attrRestr} from '../utils/bonus.js';
@@ -71,7 +72,11 @@ export default function renderCombate(ctx,...args){
    const ex=[...(bn?["Bônus de arma: +"+bn+" de dano"]:[]),...(solOn?["Postura do Sol (+1 dado, −4 Defesa)"]:[]),...(luaOn?["Postura da Lua (sem mod. no dano, +3 Defesa)"]:[])];
    return{id:it.id,src:"arma",nome:it.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:/\d+d\d+/.test(dn)?dn+(mod>=0?"+":"")+mod:"",margem:(it.crit&&it.crit!=="-"?num(it.crit):(f.margem||20))-((it.encs||[]).includes("Certeira")?1:0),sub:(it.s||"Arma")+(it.grau?" · "+it.grau+" grau":"")+" · "+attr+(hm?" · manual":""),extra:ex,raw:it}};
   const lista=[...f.itens.filter(i=>i.t==="arma"&&i.eq).map(infoArma),...f.ataques.map(infoCustom)];
-  const testar=(x)=>atacar(x.nome,x.pb,x.dano,x.margem,x.extra);
+  const marcar=(...ks)=>setF(p=>({...p,acoes:{...(p.acoes||{}),...Object.fromEntries(ks.map(k=>[k,true]))}}));
+  const acoesDe=d=>/^Ação Completa/i.test(d)?["comum","mov"]:/^Ação Comum/i.test(d)?["comum"]:/^Reação/i.test(d)?["reacao"]:[];
+  const testar=(x,acao="comum")=>{marcar(acao);atacar(x.nome,x.pb,x.dano,x.margem,x.extra)};
+  const favs=l=>[...l].sort((a,b)=>!!b.raw.fav-!!a.raw.fav);
+  const favoritar=x=>x.src==="arma"?upI(x.id,{fav:!x.raw.fav}):upA(x.id,{fav:!x.raw.fav});
   const soDano=(x,cr)=>{const r=rd(x.dano,cr);mostrar({nome:"Dano — "+x.nome+(cr?" (crítico)":""),semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
   const livre=()=>{let ex=(fm.rl||"").trim().toLowerCase().replace(/(^|[^\d])d(\d+)/g,"$11d$2");if(!ex)return;const r=rd(ex,false);mostrar({nome:"Rolagem livre: "+ex,semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
   const upA=(id,pt)=>set("ataques",f.ataques.map(a=>a.id===id?{...a,...pt}:a));
@@ -79,6 +84,7 @@ export default function renderCombate(ctx,...args){
   const gastarPP=(c,nome,desc,rollExpr)=>{
    if(ppAtual+ppTemp<c){mostrar({nome,semD20:true,semTotal:true,total:0,partes:[],tag:"PP INSUFICIENTE",linhas:["Você tem "+ppAtual+(ppTemp?" (+"+ppTemp+" temp.)":"")+" PP e o custo é "+c+". Nada foi gasto."]});return}
    const usaTemp=Math.min(ppTemp,c),usaNorm=c-usaTemp;
+   marcar(...acoesDe(desc));
    setF(p=>{const mx=Math.max(1,nivel+M("SAB")),at=lerPP(p.pp,mx),tp=num(p.ppTemp||0);const ut=Math.min(tp,c);return {...p,ppTemp:tp-ut,pp:Math.max(0,at-(c-ut))}});
    const r=rollExpr?rd(rollExpr,false):null;
    mostrar({nome,semD20:true,semTotal:!r,total:r?r.tot:0,partes:[],linhas:["Custo: "+c+" PP"+(usaTemp?" ("+usaTemp+" temp. + "+usaNorm+")":""),desc,...(r?[r.txt]:[])]});
@@ -100,7 +106,7 @@ export default function renderCombate(ctx,...args){
     <label className="flex items-center gap-2 min-h-[28px]"><input type="checkbox" style={{minWidth:"auto"}} checked={a.somar!==false} onChange={e=>set2({somar:e.target.checked})}/>+ mod. no dano</label>
    </div></div>;
   const Card=(x)=><div key={x.src+x.id} className={CARD+" space-y-3 p-4"}>
-   <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="text-base">{x.nome}</b><div className="text-[11px] text-gray-500">{x.sub}</div></div><span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-fm-sf2 text-gray-300">{x.src==="arma"?"Arma equipada":"Ataque"}</span></div>
+   <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="text-base">{x.nome}</b><div className="text-[11px] text-gray-500">{x.sub}</div></div><div className="flex items-center gap-1 shrink-0"><span className="text-[11px] px-2 py-0.5 rounded-full bg-fm-sf2 text-gray-300">{x.src==="arma"?"Arma equipada":"Ataque"}</span><button className={"min-h-[44px] min-w-[44px] text-xl "+(x.raw.fav?"text-fm-acc2":"text-gray-500")} aria-pressed={!!x.raw.fav} aria-label={"Favoritar "+x.nome} title={x.raw.fav?"Desafixar do topo":"Fixar no topo"} onClick={()=>favoritar(x)}>{x.raw.fav?"★":"☆"}</button></div></div>
    <div className="grid grid-cols-3 gap-2 text-center">
     <div className="bg-fm-sf2 rounded-xl py-2 flex flex-col items-center gap-1"><div className="text-[11px] text-gray-400">TESTE</div><div className="font-bold text-xl tabular-nums">{sg(x.bonus)}</div><DiceBtn onClick={()=>testar(x)}/></div>
     <div className="bg-fm-sf2 rounded-xl py-2 flex flex-col items-center gap-1"><div className="text-[11px] text-gray-400">DANO</div><div className="font-bold text-sm min-h-[1.75rem] leading-7 tabular-nums">{x.dano||"—"}</div>{x.dano&&<DiceBtn onClick={()=>soDano(x,false)}/>}</div>
@@ -111,7 +117,6 @@ export default function renderCombate(ctx,...args){
   </div>;
   const bn=calcularBonus(f,nivel,B);
   const maior=(a,b)=>M(b)>M(a)?b:a;
-  const marcarBonus=()=>setF(p=>({...p,acoes:{...(p.acoes||{}),bonus:true}}));
   const Escolha=(ops,atual,onSel)=><span className="flex gap-1">{ops.map(o=><button key={o} aria-pressed={atual===o} onClick={()=>onSel(o)} className={"min-h-[36px] px-3 rounded-full text-xs "+(atual===o?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-300")}>{o}</button>)}</span>;
   // Lutador
   const desAttr=["FOR","DES"].includes(f.desAttr)?f.desAttr:maior("FOR","DES");
@@ -139,6 +144,7 @@ export default function renderCombate(ctx,...args){
     <input className="flex-1 min-h-[44px] text-base tabular-nums" placeholder="Rolar dados (ex.: d20+5, 2d6+3)" value={fm.rl||""} onChange={e=>setFm({...fm,rl:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")livre()}}/>
     <button title="Rolar" aria-label="Rolar dados" onClick={livre} className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-fm-acc hover:bg-fm-acc2 text-white transition-colors"><svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 2l-4 9h8zM3 7l5 4M21 7l-5 4M8 11l4 11 4-11M3 17l5-6M21 17l-5-6"/></svg></button>
    </section>
+   {ctx.controles}
    {hist.length>0&&<div className="flex gap-1.5 overflow-x-auto text-xs pb-1">{hist.slice(0,5).map((h,i)=><span key={i} className="shrink-0 px-3 py-1 rounded-full bg-fm-sf2 text-gray-300">{h.nome.replace(/^(Ataque|Dano —|Feitiço:|Técnica:)\s*/,"").slice(0,18)}: <b className={"tabular-nums "+(h.dado===20?"text-emerald-400":h.dado===1?"text-red-400":"text-white")}>{h.total}</b></span>)}</div>}
    <section className={CARD+" space-y-3 p-4"}>
     <div className="flex items-center justify-between gap-2"><b>Rodada <span className="tabular-nums">{f.rodada}</span></b>
@@ -153,7 +159,7 @@ export default function renderCombate(ctx,...args){
     <div className="flex items-center justify-between gap-2"><b className="text-sm">Corpo Treinado</b>{Escolha(["FOR","DES"],desAttr,v=>set("desAttr",v))}</div>
     <div className="text-xs text-gray-400 tabular-nums">Acerto {sg(desarmado.bonus)} · Dano {desarmado.dano}</div>
     <div className="grid grid-cols-3 gap-2">
-     <button className={PRI+" min-h-[44px] font-semibold"} onClick={()=>{marcarBonus();testar(desarmado)}}>Atacar (Ação Bônus)</button>
+     <button className={PRI+" min-h-[44px] font-semibold"} onClick={()=>testar(desarmado,"bonus")}>Atacar (Ação Bônus)</button>
      <button className={BTN+" min-h-[44px]"} onClick={()=>soDano(desarmado,false)}>Dano</button>
      <button className={BTN+" min-h-[44px]"} onClick={()=>soDano(desarmado,true)}>Crítico</button>
     </div>
@@ -177,11 +183,11 @@ export default function renderCombate(ctx,...args){
    </section>}
    {f.esp==="Restringido"&&<section className={CARD+" space-y-2 p-4"}>
     <div className="flex items-center justify-between gap-2"><b className="text-sm">Restrito pelos Céus</b>{Escolha(["FOR","CON"],attrRestr(f),v=>set("defAttrRestr",v))}</div>
-    <div className="text-xs text-gray-400 tabular-nums">Defesa +{Math.min(nivel,Math.max(0,M(attrRestr(f))))} (mod. {attrRestr(f)}, máx. igual ao nível)</div>
+    <div title={dicaSigla("DEF")} className="text-xs text-gray-400 tabular-nums">Defesa +{Math.min(nivel,Math.max(0,M(attrRestr(f))))} (mod. {attrRestr(f)}, máx. igual ao nível)</div>
    </section>}
    {ehEC&&<section className={CARD+" space-y-3 p-4"}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-     <div><b className="text-sm">Pontos de Preparo (PP)</b><div className="text-[11px] text-gray-400 tabular-nums">Máx. {ppMax} (Nível + SAB) · temp. são gastos primeiro</div></div>
+     <div><b className="text-sm" title={dicaSigla("PP")}>Pontos de Preparo (PP)</b><div className="text-[11px] text-gray-400 tabular-nums">Máx. {ppMax} (Nível + SAB) · temp. são gastos primeiro</div></div>
      <div className="flex items-center gap-1.5">
       <button className={BTN+" min-h-[36px] min-w-[36px] !px-2"} onClick={()=>set("pp",Math.max(0,ppAtual-1))}>−</button>
       <span className="px-3 py-1 rounded-lg bg-fm-sf2 font-bold text-base tabular-nums">{ppAtual}/{ppMax}{ppTemp>0&&<span className="text-fm-acc2 text-xs ml-1">+{ppTemp}t</span>}</span>
@@ -218,7 +224,7 @@ export default function renderCombate(ctx,...args){
     </details>
     <details open={pAtivas.length>0?true:undefined} className="pt-2 border-t border-fm-lin">
      <summary className="cursor-pointer min-h-[36px] flex items-center justify-between gap-2 font-semibold text-sm">
-      <span>Posturas <span className="text-xs font-normal text-gray-400 tabular-nums">({pUsosRest}/{B} usos{pLim>1?" · até 2":""})</span></span>
+      <span title={dicaSigla("BT")}>Posturas <span className="text-xs font-normal text-gray-400 tabular-nums">({pUsosRest}/{B} usos{pLim>1?" · até 2":""})</span></span>
       {pAtivas.length>0&&<span className="px-2 py-0.5 rounded-full bg-fm-acc text-white text-[11px]">{pAtivas.map(k=>POSTURAS.find(x=>x.k===k)?.n).filter(Boolean).join(" + ")}</span>}
      </summary>
      <div className="mt-2 space-y-2">
@@ -247,9 +253,9 @@ export default function renderCombate(ctx,...args){
     <button className={PRI+" min-h-[44px] w-full sm:w-auto font-semibold"} onClick={()=>{if(!na.n.trim())return;set("ataques",[...f.ataques,{...na,id:novoId()}]);setNa(null)}}>Criar ataque</button>
    </section>}
    {lista.length===0&&<div className="text-center py-8 text-gray-400"><p className="font-semibold text-white">Você ainda não possui ataques</p><p className="text-sm mt-1">Equipe uma arma no Inventário (ela aparece aqui sozinha) ou crie um Novo Ataque.</p><button className={BTN+" mt-3 min-h-[44px]"} onClick={()=>setTab("inv")}>Ir ao Inventário</button></div>}
-   <div className="grid md:grid-cols-2 gap-3 items-start">{lista.map(Card)}</div>
+   <div className="grid md:grid-cols-2 gap-3 items-start">{favs(lista).map(x=>Card(x))}</div>
    <section className={CARD+" p-4"}>
-    <b className="text-sm">Testes de Resistência</b>
+    <b className="text-sm" title={dicaSigla("TR")}>Testes de Resistência</b>
     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3">{TRS.map(([n,a])=>{const g=f.graus["TR:"+n]||0,o=num(f.outros["TR:"+n]),btTerra=terraOn&&n==="Fortitude"?B:0,auto=bn.trs[n]||0;return <div key={n} className="bg-fm-sf2 rounded-xl py-2 flex flex-col items-center gap-1"><div className="text-[11px] text-gray-400">{n.toUpperCase()}{btTerra>0&&<span className="text-fm-acc2"> *</span>}</div><div className="font-bold text-lg tabular-nums">{sg(M(a)+meio+bonusGrau(g)+o+btTerra+auto)}</div><DiceBtn onClick={()=>rolar("TR "+n,[...partesBase(a,g,o),...(btTerra?[["Postura da Terra",btTerra]]:[]),...(auto?[["Bônus automáticos",auto]]:[])])}/></div>})}</div>
    </section>
    <details className={CARD+" p-4"}><summary className="cursor-pointer min-h-[28px] font-semibold text-sm">Condições {f.cond.length>0&&<span className="text-red-300 tabular-nums">({f.cond.length} ativa{f.cond.length>1?"s":""})</span>}</summary>
