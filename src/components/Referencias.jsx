@@ -31,7 +31,7 @@ export default function Referencias() {
         </header>
 
         <div className="grid items-start gap-10 min-[821px]:grid-cols-[1fr_270px]">
-          <ul className="border-t border-[#27272a]">
+          <ul data-tour="referencias" className="border-t border-[#27272a]">
             {ITENS.map((item) => (
               <li
                 key={item.url}

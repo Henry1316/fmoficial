@@ -103,7 +103,7 @@ export default function Personagens({ usuario, nuvem, ativa, onAcessar, onNovo, 
             {usuario && nuvem.info.erro && <p className="mt-1 text-sm text-red-300">{nuvem.info.erro}</p>}
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <button type="button" onClick={onConta} className={`h-10 ${BTN}`}>
+            <button type="button" data-tour="conta" onClick={onConta} className={`h-10 ${BTN}`}>
               Conta, nuvem e campanha
             </button>
             {podeCriar && (

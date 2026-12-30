@@ -1,6 +1,6 @@
 import { BTN_PRIMARIO, CORPO, FOCO, TITULO, asset } from './estilo'
 
-export default function Topbar({ usuario, onMenu, onInicio, onEntrar, onPersonagens }) {
+export default function Topbar({ usuario, onMenu, onInicio, onEntrar, onPersonagens, onTutorial }) {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-40 flex h-[60px] items-center justify-between gap-2 border-b border-[#27272a] bg-[#0b0b0c] px-3 text-[#f2efe9] sm:gap-3 sm:px-5 ${CORPO}`}
@@ -35,6 +35,17 @@ export default function Topbar({ usuario, onMenu, onInicio, onEntrar, onPersonag
           {usuario ? usuario.displayName || usuario.email : 'Visitante'}
         </span>
         <button
+          type="button"
+          data-tour="tutorial"
+          onClick={onTutorial}
+          aria-label="Rever tutorial"
+          title="Rever tutorial"
+          className={`flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#27272a] text-[15px] text-[#9b968e] hover:border-[#f2efe9] hover:text-[#f2efe9] ${FOCO}`}
+        >
+          ?
+        </button>
+        <button
+          data-tour="fichas-botao"
           type="button"
           onClick={usuario ? onPersonagens : onEntrar}
           className={`h-[34px] !px-3 !text-[13px] ${BTN_PRIMARIO}`}

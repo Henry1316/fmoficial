@@ -35,6 +35,7 @@ import LegalModal from './components/LegalModal.jsx';
 import {AvisoRolagens} from './components/FeedRolagens.jsx';
 import IniciativaBar from './components/IniciativaBar.jsx';
 import NotifGojo from './components/NotifGojo.jsx';
+import KoganeTour,{tourPendente,reiniciarTour} from './components/KoganeTour.jsx';
 import {registrarRolagem} from './services/fichasService.js';
 
 const WZ0={passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1};
@@ -59,6 +60,16 @@ export default function App(){
  const [modo,setModo]=useState("normal");
  const [tab,setTab]=useState("ficha");
  const [tela,setTela]=useState("inicio"),[menu,setMenu]=useState(false);
+ const [tour,setTour]=useState(tourPendente),[vezTour,setVezTour]=useState(0);
+ const abrirTour=()=>{setMenu(false);reiniciarTour();setVezTour(v=>v+1);setTour(true)};
+ // Leva à tela real de cada passo. Sem ficha pronta, os passos da ficha mostram a criação.
+ const passoTour=id=>{
+  if(id==="fichas"||id==="entrar")setTela("personagens");
+  else if(id==="criar")setTela("campanhas");
+  else if(id==="referencias")setTela("referencias");
+  else if(["base","tecnica","itens","nivel"].includes(id)){setTela("ficha");setTab({tecnica:"feiticos",itens:"inv"}[id]||"ficha")}
+ };
+ const fecharTour=()=>setTour(false);
  const setMestre=v=>setTela(v?"campanhas":"personagens");
  useEffect(()=>{window.scrollTo(0,0)},[tela]);
  const [conta,setConta]=useState(false),{user,disponivel,entrarGoogle,sair}=useAuth(),nuvem=useNuvem(f,setF,user);
@@ -208,10 +219,10 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   recurso:f.esp==="Restringido"?["Estamina",Math.min(f.est[0],bn.estMax)+"/"+bn.estMax]:["PE",Math.min(f.pe[0],bn.peMax)+"/"+bn.peMax]}:null;
  // Topbar, menu e painel de conta ficam sempre montados; só o conteúdo muda.
  const moldura=conteudo=><>
-  <Topbar usuario={user} onMenu={()=>setMenu(true)} onInicio={()=>setTela("inicio")} onEntrar={entrar} onPersonagens={()=>setTela("personagens")}/>
+  <Topbar usuario={user} onMenu={()=>setMenu(true)} onInicio={()=>setTela("inicio")} onEntrar={entrar} onPersonagens={()=>setTela("personagens")} onTutorial={abrirTour}/>
   <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
   {PainelConta}
-  <NotifGojo user={user}/>
+  {!tour&&<NotifGojo user={user}/>}
   <ConviteCampanha user={user} nuvem={nuvem} f={f} disponivel={disponivel} onConta={()=>setConta(true)}/>
   {user&&f.campanha&&tela!=="campanhas"&&<AvisoRolagens codigo={f.campanha} uid={user.uid}/>}
   {nuvem.mestre.aviso&&<div role="alert" className="fixed left-3 right-3 top-[68px] z-50 mx-auto max-w-2xl rounded-[2px] border border-[#27272a] border-l-4 border-l-fm-acc bg-[#121214] p-4 text-sm text-[#f2efe9] font-['IBM_Plex_Sans',sans-serif]">
@@ -228,14 +239,19 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
     </div>
    </div>
   </footer>
+  {!tour&&!menu&&!conta&&!res&&!lv&&!legal&&<button type="button" onClick={abrirTour} className="fixed left-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-[35] flex min-h-[44px] items-center gap-2 rounded-full border border-[#6366f1] bg-[#171a21] py-1 pl-1.5 pr-4 text-xs font-semibold text-gray-100 shadow-lg shadow-black/50 hover:bg-[#262b36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366f1]">
+   <span aria-hidden="true" className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#d4a72c] text-sm font-bold text-[#171a21]">K<img src="/kogane.png" alt="" onError={e=>{e.currentTarget.style.display="none"}} className="absolute inset-0 h-full w-full object-cover"/></span>
+   Kogane, vem aqui de novo
+  </button>}
+  {tour&&<KoganeTour key={vezTour} onPasso={passoTour} onFechar={fecharTour}/>}
   <LegalModal aberto={!!legal} abaInicial={legal||"privacidade"} onFechar={()=>setLegal(null)}/>
-  <AjudaModal oculto={menu||conta||!!res||!!lv||!!legal}/>
+  <AjudaModal oculto={tour||menu||conta||!!res||!!lv||!!legal}/>
  </>;
  if(tela==="inicio")return moldura(<Inicio usuario={user} onEntrar={entrar} onContinuar={()=>setTela("personagens")} onNavegar={setTela}/>);
- if(tela==="personagens")return moldura(<Personagens usuario={user} nuvem={nuvem} ativa={ativa} onAcessar={abrirFicha} onNovo={novoPersonagem} onConta={()=>setConta(true)}/>);
+ if(tela==="personagens")return moldura(<div data-tour="fichas"><Personagens usuario={user} nuvem={nuvem} ativa={ativa} onAcessar={abrirFicha} onNovo={novoPersonagem} onConta={()=>setConta(true)}/></div>);
  if(tela==="campanhas")return moldura(<Mestre onSair={()=>setMestre(false)}/>);
  if(tela==="referencias")return moldura(<Referencias/>);
- if(!f.pronto)return moldura(Wizard());
+ if(!f.pronto)return moldura(<div data-tour="wizard">{Wizard()}</div>);
  return moldura(<><Decoracao key={tab} par={DECO_TAB[tab]||DECO_TAB.ficha}/>{Aviso()}<div onMouseOver={dicaAuto} className="palco max-w-5xl mx-auto p-3 sm:p-5 space-y-4">
   <Heroi><header className="flex flex-wrap items-center justify-between gap-3">
    <div className="flex items-center gap-3">{Avatar(56)}<div><h1 className="jp text-2xl sm:text-3xl font-extrabold tracking-tight"><span className="text-fm-acc2">F&amp;M:</span> Feiticeiros</h1><p className="text-xs text-gray-300">{f.nome||"Feiticeiro sem nome"}{f.esp?" · "+f.esp:""}{f.nivel?" · Nível "+f.nivel:""}</p></div></div>
@@ -245,7 +261,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
     {num(fm.sit)!==0&&<button className="px-2 py-1 rounded-full bg-fm-acc text-white text-xs" title="Toque para zerar o bônus situacional" onClick={()=>setFm({...fm,sit:""})}>{sg(num(fm.sit))} ✕</button>}
     <button onClick={()=>setConta(true)} className="px-3 py-1.5 rounded-full bg-fm-sf2 border border-fm-lin hover:bg-fm-lin text-emerald-300 inline-flex items-center gap-1.5 transition-colors">{user&&user.photoURL&&<img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-4 h-4 rounded-full"/>}{user?(user.displayName||user.email||"Conta").split(/[ @]/)[0]:"Entrar"}</button>
     {user&&<span role="status" aria-live="polite" className={"text-[11px] "+(nuvem.status==="erro"?"text-red-300":nuvem.status==="offline"?"text-amber-300":"text-gray-400")}>{ROTULO_STATUS[nuvem.status]}</span>}
-     <button onClick={()=>setMestre(true)} className="px-3 py-1.5 rounded-full bg-fm-sf2 border border-fm-lin hover:bg-fm-lin text-fm-acc2 transition-colors">Modo Mestre</button>
+     <button data-tour="mestre" onClick={()=>setMestre(true)} className="px-3 py-1.5 rounded-full bg-fm-sf2 border border-fm-lin hover:bg-fm-lin text-fm-acc2 transition-colors">Modo Mestre</button>
     <button onClick={async()=>{if(await UI.confirm("Refazer a criação do personagem? Atributos, origem e especialização serão redefinidos."))set("pronto",false)}} className="px-3 py-1.5 rounded-full bg-fm-sf2 border border-fm-lin hover:bg-fm-lin text-fm-acc2 transition-colors">Refazer criação</button>
     <button onClick={async()=>{if(await UI.confirm("Apagar toda a ficha?")){setF(INIT);setHist([])}}} className="px-3 py-1.5 rounded-full bg-fm-sf2 border border-fm-lin hover:bg-fm-lin text-red-300 transition-colors">Limpar</button>
    </div>
@@ -253,15 +269,15 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
 
  <div className="sticky top-[60px] z-30 bg-fm-bg/95 pb-1 pt-1 space-y-1">{Status()}
   {user&&f.campanha&&<IniciativaBar codigo={f.campanha} uid={user.uid}/>}
-  <nav className="navprinc grid grid-cols-5 gap-1 p-1 bg-fm-sf border border-fm-lin rounded-2xl" aria-label="Seções do site">
+  <nav data-tour="abas" className="navprinc grid grid-cols-5 gap-1 p-1 bg-fm-sf border border-fm-lin rounded-2xl" aria-label="Seções do site">
    {GRUPOS.map(g=>{const ativo=g.id===grupoAtual.id,alerta=g.id==="combate"&&f.pv[0]<=0;return <button key={g.id} onClick={()=>irTab(ativo?tab:g.tabs[0][0])} aria-current={ativo?"page":undefined} className={"relative min-h-[44px] px-1 rounded-xl text-[11px] sm:text-sm font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(ativo?"bg-fm-acc text-white":"text-gray-300 hover:bg-fm-sf2")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:NAVI[g.id]}}/><span>{g.nome}</span>{alerta&&<span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-red-500" title="PV 0: veja Vida e Alma"/>}</button>})}
    </nav>
   {grupoAtual.tabs.length>1&&<div className="flex gap-1 p-1 bg-fm-sf border border-fm-lin rounded-full">{grupoAtual.tabs.map(([k,n])=><button key={k} onClick={()=>irTab(k)} className={"flex-1 min-h-[44px] px-2 rounded-full text-xs sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2 "+(tab===k?"bg-fm-acc text-white font-semibold":"text-gray-300 hover:bg-fm-sf2")}>{n}</button>)}</div>}
   </div>
-  {tab==="combate"&&CombateRaiz()}{tab==="vida"&&Vitalidade("vida")}{tab==="prog"&&Vitalidade("prog")}{tab==="feiticos"&&Feiticos()}{tab==="inv"&&Inventario()}{tab==="hab"&&Habilidades()}{tab==="notas"&&Notas()}{tab==="nuc"&&ehMutante(f)&&<Nucleos f={f} setF={setFD} nivel={nivel}/>}
+  {tab==="combate"&&CombateRaiz()}{tab==="vida"&&Vitalidade("vida")}{tab==="prog"&&Vitalidade("prog")}{tab==="feiticos"&&Feiticos()}{tab==="inv"&&<div data-tour="inventario">{Inventario()}</div>}{tab==="hab"&&Habilidades()}{tab==="notas"&&Notas()}{tab==="nuc"&&ehMutante(f)&&<Nucleos f={f} setF={setFD} nivel={nivel}/>}
   {tab==="ficha"&&<>
   <section className="flex items-center gap-3 bg-fm-sf border border-fm-lin rounded-xl p-3">{Avatar(64)}<div className="text-sm space-y-1 min-w-0"><div className="flex flex-wrap gap-2"><label className="cursor-pointer px-3 py-1 rounded-lg bg-fm-sf2 hover:bg-fm-lin text-sm transition-colors">Enviar retrato<input type="file" accept="image/*" className="hidden" onChange={e=>lerImagem(e.target.files[0],d=>set("retrato",d))}/></label>{f.retrato&&<button className="px-3 py-1 rounded-lg bg-fm-sf2 hover:bg-fm-lin text-red-300 text-sm transition-colors" onClick={()=>set("retrato","")}>Remover</button>}</div><p className="text-xs text-gray-500">Envie uma imagem sua ou escolha um personagem abaixo. O retrato fica salvo só neste navegador. Sem retrato, aparece o emblema da especialização.</p><GaleriaRetrato atual={f.retrato} onPick={v=>set("retrato",v)}/></div></section>
-  <section className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-fm-sf border border-fm-lin rounded-xl p-3">
+  <section data-tour="base" className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-fm-sf border border-fm-lin rounded-xl p-3">
    <label className="col-span-2 text-xs text-gray-400">Nome do Personagem<input className="w-full text-base" value={f.nome} onChange={e=>set("nome",e.target.value)}/></label>
    <label className="text-xs text-gray-400">Nível (1-20)<input type="number" min="1" max="20" className="w-full text-base tabular-nums" value={f.nivel} onChange={e=>set("nivel",e.target.value)}/></label>
    <label className="text-xs text-gray-400">Origem<select className="w-full text-base" value={f.origem} onChange={e=>setF(p=>({...p,origem:e.target.value,cla:"",esp:e.target.value==="Restringido"?"Restringido":p.esp}))}><option value="">—</option>{Object.keys(ORIGENS).map(k=><option key={k}>{k}</option>)}</select></label>

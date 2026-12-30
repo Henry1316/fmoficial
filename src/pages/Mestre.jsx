@@ -241,7 +241,7 @@ dialog button:last-child{background:#b91c1c!important;border-color:#b91c1c!impor
    <div className="flex flex-wrap gap-2.5">{vista==="mesa"&&<button className={"h-10 "+BOTAO} onClick={()=>setVista("lista")}>Todas as campanhas</button>}
     {vista==="mesa"&&souMestre(atualC)&&<button className={"h-10 "+BOTAO} onClick={()=>setCapaDeId(atualC.id)}>Alterar capa</button>}
     <button className={"h-10 "+BOTAO} onClick={onSair}>Voltar às fichas</button>
-    {vista==="lista"?<button className={"h-10 "+BTN_PRIMARIO} onClick={()=>setContaM(true)}>{user?"+ Nova campanha":"Entrar para criar campanha"}</button>:<button className={"h-10 "+BOTAO} onClick={()=>setContaM(true)}>{user?"Conta e nuvem":"Entrar / campanha"}</button>}</div>
+    {vista==="lista"?<button data-tour="nova-campanha" className={"h-10 "+BTN_PRIMARIO} onClick={()=>setContaM(true)}>{user?"+ Nova campanha":"Entrar para criar campanha"}</button>:<button className={"h-10 "+BOTAO} onClick={()=>setContaM(true)}>{user?"Conta e nuvem":"Entrar / campanha"}</button>}</div>
   </header>
 
   {vista==="lista"&&<section>

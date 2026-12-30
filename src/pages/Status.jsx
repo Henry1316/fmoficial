@@ -54,7 +54,7 @@ export default function renderStatus(ctx,...args){
   ...(f.esp==="Especialista em Combate"?[["PP","pp","#f97316"]]:[]),
   ...((temEnergiaReversa||((f.aptN||{})["Energia Reversa"]||0)+((bn&&bn.aptN["Energia Reversa"])||0)>0||((f.per||[0,0])[1]>0))?[["PER","per","#34d399"]]:[])
  ];
- const Status=()=><div className="stat flex flex-col gap-2 text-sm bg-fm-sf border border-fm-lin rounded-xl px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
+ const Status=()=><div data-tour="recursos" className="stat flex flex-col gap-2 text-sm bg-fm-sf border border-fm-lin rounded-xl px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
   <div className="hidden sm:flex items-center gap-3 min-w-0">
    {Avatar(40)}
    <div className="min-w-0 stat-nome">
@@ -79,7 +79,7 @@ export default function renderStatus(ctx,...args){
     <span className="sm:hidden shrink-0">{Avatar(30)}</span>
     <span>Defesa <b className="text-white text-base tabular-nums">{defesa}</b></span>
    </span>
-   <button className="min-h-[38px] sm:min-h-[44px] px-3.5 sm:px-4 rounded-xl bg-fm-acc hover:bg-fm-acc2 text-white text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2" onClick={()=>setLv({pts:{},sel:[],prev:false})}>▲ Subir de nível</button>
+   <button data-tour="subir" className="min-h-[38px] sm:min-h-[44px] px-3.5 sm:px-4 rounded-xl bg-fm-acc hover:bg-fm-acc2 text-white text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-acc2" onClick={()=>setLv({pts:{},sel:[],prev:false})}>▲ Subir de nível</button>
   </div>
  </div>;
  return Status(...args);

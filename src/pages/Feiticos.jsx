@@ -369,7 +369,7 @@ return <details className={CALC}><summary className={SUM}>Construtor de Expansã
    <div className="space-y-2">
     {sb==="bib"?lista.map(b=>Linha(b,false)):meus.length?meus.map(b=>Linha(b,true)):<p className="text-center text-gray-400 py-8">Você ainda não possui Feitiços. Adicione da Biblioteca ou crie um novo.</p>}
    </div>
-   <section className={CARD+" space-y-3 p-4"}>
+   <section data-tour="tecnica" className={CARD+" space-y-3 p-4"}>
     <b>Técnica Amaldiçoada</b>
     <label className={LB+" text-xs text-gray-400"}>Nome da técnica<input className="w-full min-h-[44px] text-base" placeholder="Nome da técnica" value={f.tecnica} onChange={e=>set("tecnica",e.target.value)}/></label>
     <label className={LB+" text-xs text-gray-400"}>Funcionamento básico<textarea className="w-full bg-fm-sf2 border border-fm-lin rounded-lg p-2 text-sm" rows="2" placeholder="Funcionamento básico da técnica" value={f.tecDesc} onChange={e=>set("tecDesc",e.target.value)}/></label>
