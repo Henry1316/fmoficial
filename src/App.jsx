@@ -34,6 +34,7 @@ import AjudaModal from './components/AjudaModal.jsx';
 import LegalModal from './components/LegalModal.jsx';
 import {AvisoRolagens} from './components/FeedRolagens.jsx';
 import IniciativaBar from './components/IniciativaBar.jsx';
+import NotifGojo from './components/NotifGojo.jsx';
 import {registrarRolagem} from './services/fichasService.js';
 
 const WZ0={passo:0,metodo:"fixos",pool:[15,14,13,12,10,8],asg:{},pts:{FOR:10,DES:10,CON:10,INT:10,SAB:10,PRE:10},origem:"",cla:"",b21:{},bf:{},esp:"",chave:"INT",nome:"",nivel:1};
@@ -210,6 +211,7 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   <Topbar usuario={user} onMenu={()=>setMenu(true)} onInicio={()=>setTela("inicio")} onEntrar={entrar} onPersonagens={()=>setTela("personagens")}/>
   <MenuDrawer aberto={menu} tela={tela==="ficha"?"personagens":tela} usuario={user} onFechar={()=>setMenu(false)} onNavegar={setTela} onSair={sairConta}/>
   {PainelConta}
+  <NotifGojo user={user}/>
   <ConviteCampanha user={user} nuvem={nuvem} f={f} disponivel={disponivel} onConta={()=>setConta(true)}/>
   {user&&f.campanha&&tela!=="campanhas"&&<AvisoRolagens codigo={f.campanha} uid={user.uid}/>}
   {nuvem.mestre.aviso&&<div role="alert" className="fixed left-3 right-3 top-[68px] z-50 mx-auto max-w-2xl rounded-[2px] border border-[#27272a] border-l-4 border-l-fm-acc bg-[#121214] p-4 text-sm text-[#f2efe9] font-['IBM_Plex_Sans',sans-serif]">
