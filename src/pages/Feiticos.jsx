@@ -50,7 +50,9 @@ const FUND_DEF=[
 const Feiticos=()=>{
   const ehET=f.esp==="Especialista em Técnica";
   const maxN=ehET?(nivel>=15?5:nivel>=11?4:nivel>=7?3:nivel>=4?2:1):(nivel>=17?5:nivel>=13?4:nivel>=9?3:nivel>=5?2:1),cota=2+(f.origem==="Inato"?1:0)+(ehET?nivel-1:Math.floor(nivel/2))+(nivel>=10?1:0)+(nivel>=20?1:0);
-  const cd=10+meio+M(f.chave),sb=fm.fs||"bib",cat=fm.fc||"",nl=fm.fl==null?-1:fm.fl,q=(fm.fq||"").toLowerCase(),ft=fm.ft===undefined?({"Clã Gojo":"Ilimitado","Clã Inumaki":"Fala Amaldiçoada","Clã Kamo":"Manipulação Sanguínea (Kamo)","Clã Zenin":"Dez Sombras"}[f.cla]||""):fm.ft,tp=fm.tp||"";
+  // Implemento Marcial (Lutador p. 51, Especialista em Combate p. 65): +2 na CD no nível 4, +3 no 8, +4 no 16.
+  const implemento=(f.esp==="Especialista em Combate"||f.esp==="Lutador")&&nivel>=4?2+(nivel>=8?1:0)+(nivel>=16?1:0):0;
+  const cd=10+meio+B+M(f.chave)+implemento,sb=fm.fs||"bib",cat=fm.fc||"",nl=fm.fl==null?-1:fm.fl,q=(fm.fq||"").toLowerCase(),ft=fm.ft===undefined?({"Clã Gojo":"Ilimitado","Clã Inumaki":"Fala Amaldiçoada","Clã Kamo":"Manipulação Sanguínea (Kamo)","Clã Zenin":"Dez Sombras"}[f.cla]||""):fm.ft,tp=fm.tp||"";
   const fundApr=Array.isArray(f.fundamentos)?f.fundamentos:[];
   const dfLim=nivel>=12?3:2;
   const df=fm.df||{cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false};
@@ -72,6 +74,13 @@ const Feiticos=()=>{
    const n=+m[1],x=String(sp.dano||"").trim().match(/^(\d+)d(\d+)$/);
    return {n,conc:x?(+x[1]*n)+"d"+x[2]:m[2]};
   };
+  // Feitiço Focado, Foco no Poder do Clã Zenin (p. 31): 1 no nível 1 e mais 1 nos níveis 5, 10, 15 e 20.
+  const ehZenin=f.origem==="Herdado"&&/Zenin/.test(f.cla||"");
+  const focoMax=ehZenin?1+[5,10,15,20].filter(x=>nivel>=x).length:0;
+  const focoUsado=f.spells.filter(x=>x.foco).length;
+  const FOCOS={cd:"CD +"+B,dado:"+1 dado de dano",cura:"+1 dado de cura",alcance:"Alcance em dobro"};
+  const focoDe=sp=>ehZenin&&sp&&FOCOS[sp.foco]?sp.foco:"";
+  const maisUmDado=d=>String(d||"").replace(/(\d+)d(\d+)/,(t,n,l)=>(+n+1)+"d"+l);
   // Estamina e PE saem numa única atualização, calculada sobre o estado mais recente da ficha.
   const gastar=(custoEst,custoPE)=>setF(p=>{
    if((custoEst&&p.est[0]<custoEst)||(custoPE&&p.pe[0]<custoPE))return p;
@@ -86,7 +95,11 @@ const Feiticos=()=>{
    const ks=/Completa/i.test(a)?["comum","bonus"]:/Comum/i.test(a)?["comum"]:/Bônus/i.test(a)?["bonus"]:/Reação/i.test(a)?["reacao"]:/Movimento/i.test(a)?["mov"]:[];
    if(ks.length)setF(p=>({...p,acoes:{...(p.acoes||{}),...Object.fromEntries(ks.map(k=>[k,true]))}}));
   };
-  const conj=(sp)=>{
+  const conj=(orig)=>{
+   const foco=focoDe(orig);
+   const sp={...orig};
+   if((foco==="dado"&&orig.tipo!=="cura")||(foco==="cura"&&orig.tipo==="cura"))sp.dano=maisUmDado(orig.dano);
+   if(foco==="alcance")sp.alcance=escM(orig.alcance,2)||orig.alcance;
    const c=num(sp.custo),pk=sp.rec==="Estamina"?"est":"pe",pool=f[pk],nvSp=num(sp.nv);
    const trmTec=(sp.tipo==="tec"||sp.tipo==="dom")?sp.d.match(/teste de resistência de (\w+)/i):null;
    const atqTec=(sp.tipo==="tec"||sp.tipo==="dom")&&/teste de ataque|rolagem de (?:Luta|Pontaria)|ataque de técnica/i.test(sp.d);
@@ -113,8 +126,8 @@ const Feiticos=()=>{
    }
    marcarAcao(sp.acao,dfAtivos.includes("rapido"));
    if(dfAtivos.length)setFm({...fm,df:{cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false}});
-   const cdEf=cd+cdBon;
-   const ex=["Custo: "+c+" "+(pk==="est"?"Estamina":"PE")+(extraPE?" + "+extraPE+" PE (Fundamentos)":""),...dfNotas];
+   const cdEf=cd+cdBon+(foco==="cd"?B:0);
+   const ex=["Custo: "+c+" "+(pk==="est"?"Estamina":"PE")+(extraPE?" + "+extraPE+" PE (Fundamentos)":""),...(foco?["Feitiço Focado: "+FOCOS[foco]+(foco==="alcance"&&sp.alcance?" ("+sp.alcance+")":"")]:[]),...dfNotas];
    if(sp.tipo==="inv"){const x=parseShiki(sp),jaTem=(f.shiki||[]).filter(y=>y.base===sp.n).length;set("shiki",[...(f.shiki||[]),{...x,base:sp.n,n:sp.n+(jaTem?" ("+(jaTem+1)+")":"")}]);setTab("combate");setFm({...fm,cs:"shiki",...(dfAtivos.length?{df:{cruel:0,preciso:0,distante:false,duplicado:false,expansivo:false,potente:false,rapido:false}}:{})});return}
    if(sp.tipo==="tec"||sp.tipo==="dom"){const dd=[...new Set(sp.d.match(/\d+d\d+(?:\s?[+-]\s?\d+)?/g)||[])].slice(0,4).map(x=>{const r=rd(x.replace(/\s/g,""),false);return x+" → "+r.tot+"  "+r.txt.slice(Math.max(0,r.txt.indexOf("[")))});const ex2=[...ex,...(sp.reg?[sp.reg]:[]),...(trmTec?["CD "+cdEf+" — TR de "+trmTec[1]]:[]),...dd];
     if(atqTec)atacar("Técnica: "+sp.n,[["Mod. "+f.chave,M(f.chave)],["½ Nível",meio],["Treinamento",B],...(atqBon?[["Feitiço Preciso",atqBon]]:[])],null,f.margem,ex2);
@@ -131,10 +144,10 @@ const Feiticos=()=>{
   const Linha=(b,mine)=>{const cl=classeDe(b),rt=b.rec==="Estamina"?"EST":"PE",pas=b.tipo==="passiva",nvT=b.tipo==="inv"?(b.grau||"Invocação"):b.tipo==="dom"?"Expansão":b.nv===6?"Técnica Máxima":"Nível "+(FEIT[b.nv]?FEIT[b.nv][0]:b.nv);
    const ca=["atq","tr","area","alma"].includes(b.tipo)?bonCA(b):0;
    const md=ehET&&ca?multiD(b):null;
-   const info=[["Conjuração",b.acao],["Alcance",b.alcance],["Alvo",b.alvo],["Duração",b.dur],["Área",b.area],["Observação",b.reg]].filter(x=>x[1]);
+   const info=[["Conjuração",b.acao],["Alcance",b.alcance],["Alvo",b.alvo],["Duração",b.dur],["Área",b.area],["Observação",b.reg],["Feitiço Focado",mine&&focoDe(b)?(b.foco==="cd"?"CD "+(cd+B):FOCOS[b.foco]):""]].filter(x=>x[1]);
    return <details key={b.id} className="group bg-fm-sf border border-fm-lin rounded-xl">
    <summary className="cursor-pointer flex items-center justify-between gap-2 p-3 min-h-[44px] list-none">
-    <span className="flex items-center gap-2 min-w-0 flex-wrap"><span className="text-fm-acc2 group-open:rotate-180 transition-transform">▾</span><b className="text-white">{b.n}</b><ExecChip v={pas?"Passiva":b.acao}/></span>
+    <span className="flex items-center gap-2 min-w-0 flex-wrap"><span className="text-fm-acc2 group-open:rotate-180 transition-transform">▾</span><b className="text-white">{b.n}</b><ExecChip v={pas?"Passiva":b.acao}/>{mine&&focoDe(b)&&<span className="px-2 py-0.5 rounded-full bg-fm-acc text-white text-[11px]">Focado{b.foco==="cd"?" · CD "+(cd+B):""}</span>}</span>
     <span className="flex items-center gap-2 shrink-0">{!pas&&<span title={dicaSigla(rt)} className="text-sm font-bold text-fm-acc2 whitespace-nowrap tabular-nums">{b.custo} {rt}</span>}
      {mine&&<button className={"min-h-[44px] min-w-[44px] text-xl "+(b.fav?"text-fm-acc2":"text-gray-500")} aria-pressed={!!b.fav} aria-label={"Favoritar "+b.n} title={b.fav?"Desafixar do topo":"Fixar no topo"} onClick={ev=>{ev.preventDefault();us(b.id,{fav:!b.fav})}}>{b.fav?"★":"☆"}</button>}
      {mine?(pas?<span className="text-xs text-gray-500">sempre ativa</span>:<button className={PRI+" min-h-[44px] px-4"} onClick={ev=>{ev.preventDefault();conj(b)}}>Usar</button>)
@@ -163,6 +176,7 @@ const Feiticos=()=>{
       <label className={LB}>Alcance<input className="w-full tabular-nums" value={b.alcance||""} onChange={e=>us(b.id,{alcance:e.target.value})}/></label>
       {(b.tipo==="tr"||b.tipo==="atq"||b.tipo==="area"||b.tipo==="alma"||b.tipo==="cura")&&<label className={LB}>Dano/Efeito<input className="w-full tabular-nums" value={b.dano||""} onChange={e=>us(b.id,{dano:e.target.value})}/></label>}
      </div>
+     {ehZenin&&<label className={LB}>Feitiço Focado ({focoUsado}/{focoMax})<select className="w-full min-h-[44px]" value={b.foco||""} disabled={!b.foco&&focoUsado>=focoMax} onChange={e=>us(b.id,{foco:e.target.value})}><option value="">Não focado</option>{Object.entries(FOCOS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}
      <label className={LB}>Descrição<textarea className="w-full bg-fm-sf2 border border-fm-lin rounded-lg p-2 text-sm" rows="3" value={b.d||""} onChange={e=>us(b.id,{d:e.target.value})}/></label>
      <button className="text-red-300 min-h-[44px]" onClick={()=>set("spells",f.spells.filter(x=>x.id!==b.id))}>Remover</button></div>}
    </div></details>};
