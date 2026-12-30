@@ -4,7 +4,7 @@ import {num,sg} from '../utils/calc.js';
 import {dicaSigla} from '../data/dicas.js';
 import {novoId} from '../utils/id.js';
 import {DB} from '../data/index.js';
-import {calcularBonus,attrRestr} from '../utils/bonus.js';
+import {calcularBonus,attrRestr,estilosAtivos,slotsEstilo,valoresEstilo} from '../utils/bonus.js';
 import {danoDesarmado,curaSuporte,controleInvocacoes,lerPP} from '../utils/especializacoes.js';
 
 const POSTURAS=[
@@ -42,6 +42,19 @@ const ARTES_GRUPOS=[
  ]}
 ];
 
+const ESTILOS=[
+ {k:"defensivo",n:"Defensivo",res:v=>"+"+v.defensivo.defesa+" na Defesa (automático)."},
+ {k:"arremessador",n:"Arremessador",res:v=>"Saca a arma no próprio ataque · +"+v.arremessador.dano+" dano com arremesso."},
+ {k:"duelista",n:"Duelista",res:v=>"+"+v.duelista.acerto+" acerto · +"+v.duelista.dano+" dano (1 arma, outra mão livre)."},
+ {k:"interceptador",n:"Interceptador",res:v=>"Reação: reduz dano em aliado em "+v.interceptador.dados+"d10 + FOR/DES/SAB."},
+ {k:"protetor",n:"Protetor",res:()=>"Reação: desvantagem no ataque ou vantagem na TR de aliado a 1,5 m."},
+ {k:"distante",n:"Distante",res:v=>"+"+v.distante.acerto+" acerto · +"+v.distante.dano+" dano à distância."},
+ {k:"duplo",n:"Duplo",res:v=>"Duas armas: mod. no dano da 2ª · +"+v.duplo.dano+" dano."},
+ {k:"massivo",n:"Massivo",res:v=>"2 mãos/pesada: rerrola 1 e 2 · +"+v.massivo.dano+" dano."}
+];
+// Toggle de cada estilo situacional (chave salva em raw.estSit).
+const SITUACOES=[["duelista","duel","Outra mão livre"],["duplo","duas","Duas armas"],["arremessador","arr","Arremesso"],["distante","dis","À distância"],["massivo","pes","2 mãos / pesada"]];
+
 const addDado=expr=>String(expr||"").replace(/(\d+)d(\d+)/,(_,q,fc)=>(+q+1)+"d"+fc);
 
 export default function renderCombate(ctx,...args){
@@ -61,23 +74,47 @@ export default function renderCombate(ctx,...args){
   const artesExt=Array.isArray(f.artesExtras)?f.artesExtras:[];
   const solOn=pAtivas.includes("sol"),luaOn=pAtivas.includes("lua"),terraOn=pAtivas.includes("terra"),ceuOn=pAtivas.includes("ceu");
   const temManual=(v)=>v!==""&&v!==undefined&&v!==null;
+  const estAtivos=estilosAtivos(f,nivel),estV=valoresEstilo(nivel);
+  // Situação do ataque: o que o jogador marcou (raw.estSit) ou, sem marcação, o detectado pela arma.
+  const estilosNoAtaque=(raw,auto,arma=true)=>{
+   const s={duel:false,duas:false,arr:false,dis:false,pes:false,...auto,...(raw.estSit||{})};
+   const usados=arma?SITUACOES.filter(([e,k])=>estAtivos.includes(e)&&s[k]&&!(k==="duel"&&s.duas)):[];
+   const soma=campo=>usados.reduce((t,[e])=>t+(estV[e][campo]||0),0);
+   return{s,arma,acerto:soma("acerto"),dano:soma("dano"),duplo:usados.some(u=>u[0]==="duplo"),massivo:usados.some(u=>u[0]==="massivo"),
+    pb:usados.filter(([e])=>estV[e].acerto).map(([e])=>["Estilo "+ESTILOS.find(x=>x.k===e).n,estV[e].acerto]),
+    txt:usados.map(([e])=>ESTILOS.find(x=>x.k===e).n+": "+(estV[e].acerto?"+"+estV[e].acerto+" acerto, ":"")+"+"+estV[e].dano+" dano"+(e==="massivo"?", rerrola 1 e 2 no botão de Dano":e==="arremessador"?", saque no próprio ataque":""))};
+  };
   const infoCustom=(a)=>{const attr=a.attr||({mel:"FOR",dist:"DES",amal:f.chave}[a.tipo]||"FOR"),tr=a.tr!==false,o=num(a.out),hm=temManual(a.acertoManual);
-   const pb=hm?[["Acerto manual",num(a.acertoManual)]]:[["Mod. "+attr,M(attr)],["½ Nível",meio],...(tr?[["Treinamento",B]]:[]),...(o?[["Bônus de acerto",o]]:[]),...(solOn?[["Postura do Sol",2]]:[]),...(luaOn?[["Postura da Lua",-4]]:[])];
-   const dm=luaOn?0:(a.somar!==false&&a.tipo!=="amal"?M(attr):0),dd0=(a.dano||"").trim(),dd=solOn&&dd0?addDado(dd0):dd0;
-   const ex=[...(solOn?["Postura do Sol (+1 dado, −4 Defesa)"]:[]),...(luaOn?["Postura da Lua (sem mod. no dano, +3 Defesa)"]:[])];
-   return{id:a.id,src:"custom",nome:a.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:dd?dd+(dm?(dm>0?"+":"")+dm:""):"",margem:num(a.margem)||f.margem||20,sub:({mel:"Corpo a corpo",dist:"À distância",amal:"Amaldiçoado"}[a.tipo]||"")+" · "+attr+(hm?" · manual":""),extra:ex,raw:a}};
+   const es=estilosNoAtaque(a,{dis:a.tipo==="dist"},a.tipo!=="amal");
+   const pb=hm?[["Acerto manual",num(a.acertoManual)]]:[["Mod. "+attr,M(attr)],["½ Nível",meio],...(tr?[["Treinamento",B]]:[]),...(o?[["Bônus de acerto",o]]:[]),...(solOn?[["Postura do Sol",2]]:[]),...(luaOn?[["Postura da Lua",-4]]:[]),...es.pb];
+   const dm=(luaOn?0:((a.somar!==false||es.duplo)&&a.tipo!=="amal"?M(attr):0))+es.dano,dd0=(a.dano||"").trim(),dd=solOn&&dd0?addDado(dd0):dd0;
+   const ex=[...(solOn?["Postura do Sol (+1 dado, −4 Defesa)"]:[]),...(luaOn?["Postura da Lua (sem mod. no dano, +3 Defesa)"]:[]),...es.txt];
+   return{es,id:a.id,src:"custom",nome:a.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:dd?dd+(dm?(dm>0?"+":"")+dm:""):"",margem:num(a.margem)||f.margem||20,sub:({mel:"Corpo a corpo",dist:"À distância",amal:"Amaldiçoado"}[a.tipo]||"")+" · "+attr+(hm?" · manual":""),extra:ex,raw:a}};
   const infoArma=(it)=>{const dist=/dist|arremesso/i.test((it.s||"")+(it.c||"")),attr=dist?"DES":(/fineza/i.test(it.p||"")&&M("DES")>M("FOR")?"DES":"FOR"),bn=BONG[it.grau]||0,tr=it.tr!==false,ob=num(it.bonusAcerto),hm=temManual(it.acertoManual);
-   const pb=hm?[["Acerto manual",num(it.acertoManual)]]:[["Mod. "+attr,M(attr)],["½ Nível",meio],...(tr?[["Treinamento",B]]:[]),...(ob?[["Bônus de acerto",ob]]:[]),...(solOn?[["Postura do Sol",2]]:[]),...(luaOn?[["Postura da Lua",-4]]:[])];
-   const dn0=(it.dano||"").split("/")[0].replace(/\s*(Ct|Im|Pf)\s*$/,""),dn=solOn&&/\d+d\d+/.test(dn0)?addDado(dn0):dn0,mod=(luaOn?0:M(attr))+bn;
-   const ex=[...(bn?["Bônus de arma: +"+bn+" de dano"]:[]),...(solOn?["Postura do Sol (+1 dado, −4 Defesa)"]:[]),...(luaOn?["Postura da Lua (sem mod. no dano, +3 Defesa)"]:[])];
-   return{id:it.id,src:"arma",nome:it.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:/\d+d\d+/.test(dn)?dn+(mod>=0?"+":"")+mod:"",margem:(it.crit&&it.crit!=="-"?num(it.crit):(f.margem||20))-((it.encs||[]).includes("Certeira")?1:0),sub:(it.s||"Arma")+(it.grau?" · "+it.grau+" grau":"")+" · "+attr+(hm?" · manual":""),extra:ex,raw:it}};
+   const desc=[it.s,it.c,it.p].join(" ");
+   const es=estilosNoAtaque(it,{dis:dist,arr:/arremess/i.test(desc),pes:/duas m[ãa]os|pesad/i.test(desc)});
+   const pb=hm?[["Acerto manual",num(it.acertoManual)]]:[["Mod. "+attr,M(attr)],["½ Nível",meio],...(tr?[["Treinamento",B]]:[]),...(ob?[["Bônus de acerto",ob]]:[]),...(solOn?[["Postura do Sol",2]]:[]),...(luaOn?[["Postura da Lua",-4]]:[]),...es.pb];
+   const dn0=(it.dano||"").split("/")[0].replace(/\s*(Ct|Im|Pf)\s*$/,""),dn=solOn&&/\d+d\d+/.test(dn0)?addDado(dn0):dn0,mod=(luaOn?0:M(attr))+bn+es.dano;
+   const ex=[...(bn?["Bônus de arma: +"+bn+" de dano"]:[]),...(solOn?["Postura do Sol (+1 dado, −4 Defesa)"]:[]),...(luaOn?["Postura da Lua (sem mod. no dano, +3 Defesa)"]:[]),...es.txt];
+   return{es,id:it.id,src:"arma",nome:it.n,attr,pb,bonus:pb.reduce((t,x)=>t+x[1],0),dano:/\d+d\d+/.test(dn)?dn+(mod>=0?"+":"")+mod:"",margem:(it.crit&&it.crit!=="-"?num(it.crit):(f.margem||20))-((it.encs||[]).includes("Certeira")?1:0),sub:(it.s||"Arma")+(it.grau?" · "+it.grau+" grau":"")+" · "+attr+(hm?" · manual":""),extra:ex,raw:it}};
   const lista=[...f.itens.filter(i=>i.t==="arma"&&i.eq).map(infoArma),...f.ataques.map(infoCustom)];
   const marcar=(...ks)=>setF(p=>({...p,acoes:{...(p.acoes||{}),...Object.fromEntries(ks.map(k=>[k,true]))}}));
   const acoesDe=d=>/^Ação Completa/i.test(d)?["comum","bonus"]:/^Ação Comum/i.test(d)?["comum"]:/^Reação/i.test(d)?["reacao"]:[];
   const testar=(x,acao="comum")=>{marcar(acao);atacar(x.nome,x.pb,x.dano,x.margem,x.extra)};
   const favs=l=>[...l].sort((a,b)=>!!b.raw.fav-!!a.raw.fav);
   const favoritar=x=>x.src==="arma"?upI(x.id,{fav:!x.raw.fav}):upA(x.id,{fav:!x.raw.fav});
-  const soDano=(x,cr)=>{const r=rd(x.dano,cr);mostrar({nome:"Dano — "+x.nome+(cr?" (crítico)":""),semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
+  // Estilo Massivo: cada dado que sair 1 ou 2 é rolado de novo (uma vez) e vale o novo resultado.
+  const rdMassivo=(expr,cr)=>{let tot=0;const txt=[];
+   for(const [,sinal,q,faces,fixo] of String(expr).matchAll(/([+-]?)\s*(?:(\d*)d(\d+)|(\d+))/g)){
+    const sn=sinal==="-"?-1:1;
+    if(!faces){tot+=sn*+fixo;txt.push((sn<0?"−":"+")+fixo);continue}
+    const n=(+q||1)*(cr?2:1),res=[];
+    for(let i=0;i<n;i++){let v=rd("1d"+faces,false).tot;if(v<=2){const nv=rd("1d"+faces,false).tot;res.push(v+"→"+nv);v=nv}else res.push(v);tot+=sn*v}
+    txt.push((sn<0?"−":"")+n+"d"+faces+" ["+res.join(", ")+"]");
+   }
+   return{tot,txt:txt.join(" ")};
+  };
+  const soDano=(x,cr)=>{const r=x.es?.massivo?rdMassivo(x.dano,cr):rd(x.dano,cr);mostrar({nome:"Dano — "+x.nome+(cr?" (crítico)":""),semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
   const livre=()=>{let ex=(fm.rl||"").trim().toLowerCase().replace(/(^|[^\d])d(\d+)/g,"$11d$2");if(!ex)return;const r=rd(ex,false);mostrar({nome:"Rolagem livre: "+ex,semD20:true,total:r.tot,partes:[],linhas:[r.txt]})};
   const upA=(id,pt)=>set("ataques",f.ataques.map(a=>a.id===id?{...a,...pt}:a));
   const upI=(id,pt)=>set("itens",f.itens.map(i=>i.id===id?{...i,...pt}:i));
@@ -94,6 +131,26 @@ export default function renderCombate(ctx,...args){
    if(pUsosRest<=0){mostrar({nome:"Assumir Postura",semD20:true,semTotal:true,total:0,partes:[],tag:"SEM USOS",linhas:["Você já gastou todos os "+B+" usos (BT). Recupere no descanso longo."]});return}
    setF(p=>{const at=Array.isArray(p.posturaAtiva)?p.posturaAtiva:[];const nx=pLim===1?[k]:(at.length>=pLim?[...at.slice(1),k]:[...at,k]);return {...p,posturaAtiva:nx,posturaGastos:num(p.posturaGastos||0)+1}});
   };
+  const estSalvos=Array.isArray(f.estilos)?f.estilos:[];
+  const estSlots=slotsEstilo(nivel);
+  const toggleEstilo=k=>setF(p=>{const at=Array.isArray(p.estilos)?p.estilos:[];
+   if(at.includes(k))return {...p,estilos:at.filter(x=>x!==k)};
+   return at.length<slotsEstilo(nivel)?{...p,estilos:[...at,k]}:p});
+  const toggleSit=(x,k)=>{const v=!x.es.s[k],pt={...(x.raw.estSit||{}),[k]:v};
+   if(v&&k==="duel"){pt.duas=false;pt.pes=false}
+   if(v&&(k==="duas"||k==="pes"))pt.duel=false;
+   (x.src==="arma"?upI:upA)(x.id,{estSit:pt})};
+  const Situacoes=x=>{const ops=x.es.arma?SITUACOES.filter(([e])=>estAtivos.includes(e)):[];
+   return ops.length>0&&<div className="space-y-1">
+    <div className="flex flex-wrap gap-1.5">{ops.map(([,k,n])=><button key={k} aria-pressed={!!x.es.s[k]} onClick={()=>toggleSit(x,k)} className={"min-h-[36px] px-3 rounded-full text-xs transition-colors "+(x.es.s[k]?"bg-fm-acc text-white":"bg-fm-sf2 text-gray-300")}>{n}</button>)}</div>
+    {x.es.txt.length>0&&<div className="text-[11px] text-fm-acc2">{x.es.txt.join(" · ")}</div>}
+   </div>};
+  const interMod=Math.max(M("FOR"),M("DES"),M("SAB"));
+  const interExpr=estV.interceptador.dados+"d10";
+  const interceptar=()=>{const r=rd(interExpr,false);marcar("reacao");
+   mostrar({nome:"Interceptador (redução de dano)",semD20:true,total:Math.max(0,r.tot+interMod),partes:[],linhas:[r.txt,sg(interMod)+" (maior mod. entre FOR, DES e SAB)","Reação: aliado no seu alcance"]})};
+  const proteger=()=>{marcar("reacao");
+   mostrar({nome:"Protetor",semD20:true,semTotal:true,total:0,partes:[],linhas:["Reação: aliado a até 1,5 m","Imponha desvantagem no ataque contra ele ou dê vantagem na TR dele."]})};
   const Campo=(a,set2)=><div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs text-gray-400">
    <label className="flex flex-col gap-1">Tipo<select className="w-full" value={a.tipo} onChange={e=>set2({tipo:e.target.value,attr:""})}><option value="mel">Corpo a corpo</option><option value="dist">À distância</option><option value="amal">Amaldiçoado</option></select></label>
    <label className="flex flex-col gap-1">Atributo<select className="w-full" value={a.attr||({mel:"FOR",dist:"DES",amal:f.chave}[a.tipo])} onChange={e=>set2({attr:e.target.value})}>{ATTRS.map(([k])=><option key={k}>{k}</option>)}</select></label>
@@ -112,6 +169,7 @@ export default function renderCombate(ctx,...args){
     <div className="bg-fm-sf2 rounded-xl py-2 flex flex-col items-center gap-1"><div className="text-[11px] text-gray-400">DANO</div><div className="font-bold text-sm min-h-[1.75rem] leading-7 tabular-nums">{x.dano||"—"}</div>{x.dano&&<DiceBtn onClick={()=>soDano(x,false)}/>}</div>
     <div className="bg-fm-sf2 rounded-xl py-2 flex flex-col items-center gap-1"><div className="text-[11px] text-gray-400">CRÍTICO <span className="tabular-nums">{x.margem<20?x.margem+"+":"20"}</span></div><div className="font-bold text-sm min-h-[1.75rem] leading-7">{x.dano?"dados ×2":"—"}</div>{x.dano&&<DiceBtn onClick={()=>soDano(x,true)}/>}</div>
    </div>
+   {Situacoes(x)}
    {x.src==="custom"?<details><summary className="cursor-pointer min-h-[44px] flex items-center text-xs text-gray-400">Editar ataque</summary><div className="mt-1 space-y-3"><label className="flex flex-col gap-1 text-xs text-gray-400">Nome<input className="w-full" value={x.raw.n} onChange={e=>upA(x.id,{n:e.target.value})}/></label>{Campo(x.raw,pt=>upA(x.id,pt))}<button className="min-h-[44px] text-red-300 text-xs" onClick={()=>set("ataques",f.ataques.filter(a=>a.id!==x.id))}>Remover ataque</button></div></details>
     :<details><summary className="cursor-pointer min-h-[44px] flex items-center text-xs text-gray-400">Ajustar acerto</summary><div className="mt-1 space-y-2"><div className="grid grid-cols-2 gap-3 text-xs text-gray-400"><label className="flex flex-col gap-1">Bônus de acerto<input type="number" className="w-full tabular-nums" value={x.raw.bonusAcerto||0} onChange={e=>upI(x.id,{bonusAcerto:e.target.value})}/></label><label className="flex flex-col gap-1">Acerto manual (opcional)<input type="number" className="w-full tabular-nums" placeholder="Automático" value={x.raw.acertoManual??""} onChange={e=>upI(x.id,{acertoManual:e.target.value})}/></label></div><p className="text-[11px] text-gray-500">Se preencher Acerto manual, ele substitui o cálculo automático. Grau, encantamentos e equipar ficam no Inventário.</p></div></details>}
   </div>;
@@ -199,7 +257,23 @@ export default function renderCombate(ctx,...args){
      <button className={BTN+" min-h-[36px]"} onClick={()=>set("pp",Math.min(ppMax,ppAtual+2))}>+2 PP (Analisar)</button>
      {ppTemp>0&&<button className={BTN+" min-h-[36px]"} onClick={()=>set("ppTemp",0)}>Zerar temp.</button>}
     </div>
-    <details>
+    {(estAtivos.includes("interceptador")||estAtivos.includes("protetor"))&&<div className="grid sm:grid-cols-2 gap-2">
+     {estAtivos.includes("interceptador")&&<button className={BTN+" min-h-[44px]"} onClick={interceptar}>Interceptar ({interExpr}{sg(interMod)})</button>}
+     {estAtivos.includes("protetor")&&<button className={BTN+" min-h-[44px]"} onClick={proteger}>Proteger (Reação)</button>}
+    </div>}
+    <details open={estAtivos.length<estSlots?true:undefined}>
+     <summary className="cursor-pointer min-h-[36px] flex items-center justify-between gap-2 font-semibold text-sm"><span>Repertório do Especialista</span><span className="text-xs font-normal text-gray-400 tabular-nums">{estAtivos.length}/{estSlots} estilos</span></summary>
+     <div className="mt-2 space-y-2">
+      <div className="grid sm:grid-cols-2 gap-1.5">
+       {ESTILOS.map(e=>{const on=estSalvos.includes(e.k),inativo=on&&!estAtivos.includes(e.k),bloq=!on&&estSalvos.length>=estSlots;return <button key={e.k} aria-pressed={on} disabled={bloq} onClick={()=>toggleEstilo(e.k)} className={"p-2 rounded-xl text-left text-xs transition-colors "+(on&&!inativo?"bg-fm-acc text-white":bloq?"bg-fm-sf2 text-gray-500 opacity-50":"bg-fm-sf2 text-gray-200 hover:bg-fm-lin")}>
+        <b>{e.n}</b>{inativo&&<span className="text-[10px] text-red-300"> (sem slot neste nível)</span>}
+        <div className="text-[10px] opacity-80 leading-tight mt-0.5">{e.res(estV)}</div>
+       </button>})}
+      </div>
+      <p className="text-[11px] text-gray-500">Slots: nível 1, 6 e 12. Toque em um estilo escolhido para removê-lo.</p>
+     </div>
+    </details>
+    <details className="pt-2 border-t border-fm-lin">
      <summary className="cursor-pointer min-h-[36px] flex items-center justify-between font-semibold text-sm"><span>Artes do Combate</span><span className="text-xs font-normal text-gray-400">toque para gastar PP</span></summary>
      <div className="mt-2 space-y-2">
       <div className="grid sm:grid-cols-2 gap-2">
