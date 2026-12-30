@@ -35,6 +35,21 @@ export function attrRestr(f){
  return num(a.CON??10)>num(a.FOR??10)?"CON":"FOR";
 }
 
+// Repertório do Especialista (Estilos de Combate, pp. 63-64). f.estilos = array de chaves; ausente = [].
+export const ESTILOS_KEYS=["defensivo","arremessador","duelista","interceptador","protetor","distante","duplo","massivo"];
+export const slotsEstilo=nivel=>1+(nivel>=6?1:0)+(nivel>=12?1:0);
+const marcos=(nivel,l)=>l.filter(x=>nivel>=x).length;
+export const patamarEstilo=nivel=>marcos(nivel,[4,8,12,16]);
+// Estilos que valem agora: só Especialista em Combate, sem repetidos, até o número de slots do nível.
+export function estilosAtivos(f,nivel){
+ if(!f||f.esp!=="Especialista em Combate"||!Array.isArray(f.estilos))return [];
+ return [...new Set(f.estilos)].filter(k=>ESTILOS_KEYS.includes(k)).slice(0,slotsEstilo(nivel));
+}
+export function valoresEstilo(nivel){
+ const t=patamarEstilo(nivel),acerto=1+marcos(nivel,[8,16]);
+ return{defensivo:{defesa:2+t},arremessador:{dano:2+t},duelista:{acerto,dano:2+t},interceptador:{dados:1+t},distante:{acerto,dano:2+t},duplo:{dano:1+t},massivo:{dano:1+t}};
+}
+
 export function calcularBonus(f,nivel,B){
  f=f||{};
  nivel=Math.max(1,Math.min(20,num(nivel)||1));
@@ -146,6 +161,9 @@ export function calcularBonus(f,nivel,B){
 
  // ---- Restrito pelos Céus (Restringido, p. 114) -----------------------
  if(f.esp==="Restringido")add("Defesa",Math.min(nivel,Math.max(0,M(attrRestr(f)))),"Restrito pelos Céus","restr","Especialização");
+
+ // ---- Estilo Defensivo (Especialista em Combate) -----------------------
+ if(estilosAtivos(f,nivel).includes("defensivo"))add("Defesa",valoresEstilo(nivel).defensivo.defesa,"Estilo Defensivo","estilo:defensivo","Especialização");
 
  // ---- 4) Itens equipados e Bônus extras (demais alvos) -------------------------------
  aplicar(false);
