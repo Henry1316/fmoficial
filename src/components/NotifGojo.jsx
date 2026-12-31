@@ -38,7 +38,7 @@ export default function NotifGojo({user}){
    <button type="button" onClick={()=>setAberta(a=>!a)} aria-expanded={aberta} className={'flex w-full items-start gap-3 rounded-2xl p-3 pr-12 text-left '+FOCO}>
     {semFoto
      ?<span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#6366f1] text-sm font-semibold text-white">SG</span>
-     :<img src="/gojo.jpg" alt="" onError={()=>setSemFoto(true)} className="h-11 w-11 shrink-0 rounded-full object-cover object-top"/>}
+     :<img src="/gojo.png" alt="" onError={()=>setSemFoto(true)} className="h-11 w-11 shrink-0 rounded-full object-cover object-top"/>}
     <span className="min-w-0 flex-1">
      <span className="flex items-baseline gap-2"><span className="truncate text-sm font-semibold">Satoru Gojo</span><span className="text-xs text-gray-400">agora</span></span>
      <span className={'mt-0.5 block text-sm text-gray-300 '+(aberta?'':'line-clamp-2')}>Ei, {nome}! Já passou na nossa comunidade?</span>
