@@ -6,3 +6,6 @@ dist
 FM.env
 
 src/data/con.json
+
+.vercel
+.env*
