@@ -34,7 +34,6 @@ import AjudaModal from './components/AjudaModal.jsx';
 import LegalModal from './components/LegalModal.jsx';
 import {AvisoRolagens} from './components/FeedRolagens.jsx';
 import IniciativaBar from './components/IniciativaBar.jsx';
-import ReacaoPopup from './components/ReacaoPopup.jsx';
 import NotifGojo from './components/NotifGojo.jsx';
 import KoganeTour,{tourPendente,reiniciarTour} from './components/KoganeTour.jsx';
 import {registrarRolagem} from './services/fichasService.js';
@@ -96,9 +95,9 @@ export default function App(){
  // Desfazer PV/PE/EST/PP: só mudanças feitas por quem usa a ficha passam por setFD (nuvem e Mestre usam setF).
  const pend=useRef(null),ultimo=useRef(null);
  const quem=p=>[p.nome,p.origem,p.esp].join("|");
- const atualDe=(p,k)=>k==="pvt"?p.pvt||0:k==="pp"?(Array.isArray(p.pp)?p.pp[0]:p.pp):p[k]?.[0];
+ const atualDe=(p,k)=>k==="pp"?(Array.isArray(p.pp)?p.pp[0]:p.pp):p[k]?.[0];
  const setFD=fn=>setF(p=>{const n=typeof fn==="function"?fn(p):fn;
-  const ks=["pv","pe","est","pp","pvt"].filter(k=>atualDe(p,k)!==atualDe(n,k));
+  const ks=["pv","pe","est","pp"].filter(k=>atualDe(p,k)!==atualDe(n,k));
   if(ks.length){const x=pend.current;pend.current={antes:x?x.antes:p,ks:[...new Set([...(x?x.ks:[]),...ks])]}}
   return n});
  useEffect(()=>{const x=pend.current;if(!x)return;pend.current=null;
@@ -107,7 +106,7 @@ export default function App(){
   const dono=quem(f);ultimo.current={t:Date.now(),quem:dono,orig};
   UI.toast(Object.keys(orig).map(k=>k.toUpperCase()).join(", ")+" alterado","ok",{chave:"desfazer",ms:5000,rotulo:"Desfazer",acao:()=>{ultimo.current=null;
    setF(p=>{if(quem(p)!==dono)return p;const n={...p};
-    Object.entries(orig).forEach(([k,v])=>{if(k==="pvt")n.pvt=v;else if(k!=="pp")n[k]=[v[0],p[k][1]];else if(v===undefined)delete n.pp;else n.pp=v});
+    Object.entries(orig).forEach(([k,v])=>{if(k!=="pp")n[k]=[v[0],p[k][1]];else if(v===undefined)delete n.pp;else n.pp=v});
     return n})}})},[f]);
  const set=(k,v)=>setFD(p=>({...p,[k]:v}));
  const nivel=Math.max(1,Math.min(20,num(f.nivel)||1)),meio=Math.floor(nivel/2),B=bt(nivel),preparoMax=f.esp==="Especialista em Combate"?Math.max(0,nivel+mod(f.attrs.SAB)):0;
@@ -132,14 +131,13 @@ export default function App(){
   }catch(e){}
  }
 
- function rolar(nome,partes,aviso,silencioso){partes=[...partes,...(almaPen?[["Alma "+estadoAlma,-almaPen]]:[]),...((f.exaust||0)?[["Exaustão "+f.exaust,-f.exaust]]:[]),...(num(fm.sit)?[["Situacional",num(fm.sit)]]:[])];if(estadoAlma==="Crítico")aviso=(aviso?aviso+" ":"")+"Alma Crítica: role com desvantagem.";
+ function rolar(nome,partes,aviso){partes=[...partes,...(almaPen?[["Alma "+estadoAlma,-almaPen]]:[]),...((f.exaust||0)?[["Exaustão "+f.exaust,-f.exaust]]:[]),...(num(fm.sit)?[["Situacional",num(fm.sit)]]:[])];if(estadoAlma==="Crítico")aviso=(aviso?aviso+" ":"")+"Alma Crítica: role com desvantagem.";
   const d=()=>1+Math.floor(Math.random()*20);
   const a=d(),b=modo==="normal"?null:d();
   const dado=b===null?a:modo==="vantagem"?Math.max(a,b):Math.min(a,b);
   const total=dado+partes.reduce((s,p)=>s+p[1],0);
   const r={nome,dado,dados:b===null?null:[a,b],modo,partes,total,aviso};
-  if(!silencioso)setRes(r);setHist(h=>[r,...h].slice(0,15));publicar(r);
-  return r;
+  setRes(r);setHist(h=>[r,...h].slice(0,15));publicar(r);
  }
  const d20r=()=>1+Math.floor(Math.random()*20);
  const rd=(expr,crit)=>{let tot=0,pt=[];String(expr||"").replace(/\s/g,"").replace(/([+-]?)(\d+)d(\d+)|([+-]?)(\d+)(?!d)/g,(m,s1,n,fc,s2,k)=>{if(n){const sgn=s1==="-"?-1:1,cnt=num(n)*(crit?2:1),rs=[];for(let i=0;i<cnt;i++)rs.push(1+Math.floor(Math.random()*num(fc)));tot+=sgn*rs.reduce((a,b)=>a+b,0);pt.push((s1==="-"?"−":"")+cnt+"d"+fc+" ["+rs.join(",")+"]")}else if(k){const v=(s2==="-"?-1:1)*num(k);tot+=v;pt.push(sg(v))}return m});return{tot,txt:pt.join(" ")}};
@@ -227,7 +225,6 @@ const Status=(...args)=>renderStatus({bn,Avatar,f,nivel,temEnergiaReversa,set,pr
   {!tour&&<NotifGojo user={user}/>}
   <ConviteCampanha user={user} nuvem={nuvem} f={f} disponivel={disponivel} onConta={()=>setConta(true)}/>
   {user&&f.campanha&&tela!=="campanhas"&&<AvisoRolagens codigo={f.campanha} uid={user.uid}/>}
-  {user&&f.campanha&&f.pronto&&tela!=="campanhas"&&<ReacaoPopup key={f.campanha+user.uid} codigo={f.campanha} uid={user.uid} f={f} bn={bn} nivel={nivel} M={M} setF={setFD} rolar={rolar} partesBase={partesBase} modo={modo} setModo={setModo}/>}
   {nuvem.mestre.aviso&&<div role="alert" className="fixed left-3 right-3 top-[68px] z-50 mx-auto max-w-2xl rounded-[2px] border border-[#27272a] border-l-4 border-l-fm-acc bg-[#121214] p-4 text-sm text-[#f2efe9] font-['IBM_Plex_Sans',sans-serif]">
    <p className="break-words"><b>O Mestre alterou sua ficha:</b> {nuvem.mestre.aviso.resumo}</p>
    {nuvem.mestre.outraFicha&&<p className="mt-1 text-[#9b968e]">A alteração é de outra ficha sua. Abra a ficha vinculada à campanha para aplicar.</p>}
