@@ -34,6 +34,22 @@ service cloud.firestore {
           get(/databases/$(database)/documents/campanhas/$(codigo)).data.mestre == request.auth.uid
         );
       }
+
+      // Reação ao Vivo: o mestre cria, vê e apaga; o jogador alvo só lê e responde a própria.
+      match /reacoesPendentes/{reacaoId} {
+        function ehMestre() {
+          return request.auth != null &&
+            get(/databases/$(database)/documents/campanhas/$(codigo)).data.mestre == request.auth.uid;
+        }
+        allow read: if request.auth != null && (resource.data.alvoUid == request.auth.uid || ehMestre());
+        allow create, delete: if ehMestre();
+        allow update: if ehMestre() || (
+          request.auth != null && resource.data.alvoUid == request.auth.uid &&
+          resource.data.status in ['pendente', 'respondida', 'aplicada'] &&
+          request.resource.data.status in ['respondida', 'aplicada'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resposta'])
+        );
+      }
     }
   }
 }

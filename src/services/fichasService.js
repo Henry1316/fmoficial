@@ -1,4 +1,4 @@
-import {collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,runTransaction,deleteField,updateDoc,onSnapshot,query,orderBy,limit,writeBatch,serverTimestamp} from 'firebase/firestore';
+import {collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,runTransaction,deleteField,updateDoc,onSnapshot,query,orderBy,limit,where,writeBatch,serverTimestamp} from 'firebase/firestore';
 import {db} from '../lib/firebase.js';
 import {novoId} from '../utils/id.js';
 import {normalizarFicha,empacotar,criarDebounce} from '../utils/fichaNuvem.js';
@@ -153,4 +153,44 @@ export function ouvirIniciativa(codigo,callback,aoFalhar=()=>{}){
   const i=d.exists()?d.data().iniciativa:null;
   callback(i&&Array.isArray(i.fila)&&i.fila.length?i:null);
  },aoFalhar);
+}
+
+// Reação ao Vivo: campanhas/{codigo}/reacoesPendentes/{id}, um documento por alvo.
+export const MAX_REACOES=20;
+const colReacoes=codigo=>collection(db,"campanhas",codigo,"reacoesPendentes");
+const docReacao=(codigo,id)=>doc(db,"campanhas",codigo,"reacoesPendentes",id);
+
+export async function criarReacaoPendente(campId,d){
+ if(!db||!campId||!d.alvoUid)return;
+ const ref=await addDoc(colReacoes(campId),{alvoUid:d.alvoUid,alvoNome:texto(d.alvoNome,60),atacante:texto(d.atacante,60),nomeAtaque:texto(d.nomeAtaque,120),
+  tipo:d.tipo==="tr"?"tr":"ataque",periciaTR:["Reflexos","Fortitude","Vontade"].includes(d.periciaTR)?d.periciaTR:"Reflexos",
+  acertoOuCD:numero(d.acertoOuCD),dano:numero(d.dano),esconderValores:!!d.esconderValores,status:"pendente",resposta:null,criadoEm:serverTimestamp()});
+ // Sem histórico infinito: passou do teto, apaga as mais antigas já encerradas (e só depois as pendentes).
+ try{
+  const q=await getDocs(colReacoes(campId)),sobra=q.size-MAX_REACOES;
+  if(sobra>0){
+   const peso=x=>(x.data().status==="pendente"?1e15:0)+(x.data().criadoEm?.toMillis?.()??Date.now());
+   await Promise.all(q.docs.filter(x=>x.id!==ref.id).sort((a,b)=>peso(a)-peso(b)).slice(0,sobra).map(x=>deleteDoc(x.ref)));
+  }
+ }catch(e){}
+ return ref.id;
+}
+
+// O jogador passa {alvoUid}: as regras só deixam ler as reações dele. Sem isso, o Mestre ouve todas.
+export function ouvirReacoesPendentes(campId,callback,{alvoUid,aoFalhar=()=>{}}={}){
+ if(!db||!campId)return()=>{};
+ const col=colReacoes(campId);
+ return onSnapshot(alvoUid?query(col,where("alvoUid","==",alvoUid)):col,sn=>{
+  callback(sn.docs.map(d=>{const c=d.data({serverTimestamps:"estimate"});return {...c,id:d.id,criadoEm:c.criadoEm?.toMillis?.()??Date.now()}}).sort((a,b)=>a.criadoEm-b.criadoEm));
+ },aoFalhar);
+}
+
+export async function responderReacao(campId,reacaoId,resposta,status="respondida"){
+ if(!db||!campId||!reacaoId)return;
+ await updateDoc(docReacao(campId,reacaoId),{status,resposta});
+}
+
+export async function removerReacaoPendente(campId,reacaoId){
+ if(!db||!campId||!reacaoId)return;
+ await deleteDoc(docReacao(campId,reacaoId));
 }
